@@ -88,7 +88,7 @@ The rules below still decide *what* to post. Permission to post is not permissio
 File: `~/.claude/ios-ticket-flow/state/review-open-prs/<owner>__<repo>.json` (one file per repo), shape:
 `{"<pr>": {"sha": "<head sha reviewed>", "at": "<iso>", "result": "approved|commented|skipped:<reason>", "cmt": "<newest updated_at of all inline + conversation comments, by anyone>", "findings": [{"path","line","sev","text"}]}}`.
 `findings` = every critical/major/security/risky/nit finding of the last review (New, Same and Partial), kept for follow-up and dedup-only runs.
-Create that folder and the file (`{}`) if missing. Write the entry **only after** the review posts successfully (or after an intentional skip). Old entries without `cmt`/`findings`: treat `cmt` as changed and `findings` as empty. A stored `cmt` of `""` or `"-"` means "no comments seen"; it equals the current `cmt` when the PR currently has no inline or conversation comments (treat the current `cmt` as `""` then), otherwise it differs. Mode selection depends only on `sha` and `cmt`, never on `result`: older runs also wrote values such as `approved-not-posted` or `skipped:merged`; read any `approved*` value as `approved`, any `skipped*` value as `skipped`, anything else as `commented`.
+Create that folder and the file (`{}`) if missing. Write the entry **only after** the review posts successfully (or after an intentional skip). Old entries without `cmt`/`findings`: treat `cmt` as changed and `findings` as empty. A stored `cmt` of `""` or `"-"` means "no comments seen"; it equals the current `cmt` when the PR currently has no inline or conversation comments (treat the current `cmt` as `""` then), otherwise it differs. Mode selection depends only on `sha` and `cmt`, never on `result`: older runs also wrote values such as `approved-not-posted` or `skipped:merged`; read any `approved*` value as `approved`, any `skipped*` value as `skipped`, anything else as `commented`. One exception: an entry whose `result` ends in `-not-posted` (older versions wrote it when nothing was actually posted) counts as no entry, so the PR is reviewed in mode **full**.
 
 Each PR gets one mode:
 - **full**: no entry, or `--force`. Review the whole diff.
@@ -163,9 +163,9 @@ Each PR gets one mode:
    Skipped (own PR): 2 · #3540, #3552
 
    - The two summary lines come right after Table 1, one line each, only when the count is not 0: `Skipped (draft): <n> · #<number>, #<number>, …` and `Skipped (own PR): <n> · #<number>, …`. PR numbers only, no titles, ordered by number. Drafts and own PRs never get a Table 1 row.
-   - Rows are ordered by `updatedAt`, oldest first.
+   - Row order: reviewed PRs first (status `approved`, `commented`, `no findings`), then skipped PRs, each group by `updatedAt`, oldest first.
    - PR: `#<number> · <title>`, cut to 40 characters with `…` added when it was cut.
-   - Status, exactly one of: `approved`, `commented`, `no findings`, `skipped (<reason>)`. Skip reasons, exactly: `closed`, `already approved`, `unchanged`, `labeled (<label>)`, `over limit`, `error` (`draft` and `own PR` use the summary lines, not rows; a PR that turns into a draft during the run is added to the draft line). A dedup-only PR (👍 or reply only, no review) shows `commented`. With `--dry-run`, `approved` and `commented` read `would approve` and `would comment`.
+   - Status, exactly one of: `approved`, `commented`, `no findings`, `skipped (<reason>)`. Skip reasons, exactly: `closed`, `already approved`, `unchanged`, `labeled (<label>)`, `over limit`, `error` (`draft` and `own PR` use the summary lines, not rows; a PR that turns into a draft during the run is added to the draft line). A dedup-only PR (👍 or reply only, no review) shows `commented`. With `--dry-run`, `approved` and `commented` read `would approve` and `would comment`; `no findings` stays `no findings`, also for an incremental PR whose earlier findings are now fixed and that has nothing new.
    - CI, exactly one of: `pass`, `fail`, `pending`, `—` (also `—` for skipped PRs).
    - Findings: counts by severity, most severe first, as `<n> <severity>` (`nit` plural `nits`), comma separated; `—` when none.
    - Comments: the numbers of this PR's Table 2 rows, each a link to that comment; `—` when none. With `--dry-run` there are no links, so show the plain row numbers.
@@ -178,7 +178,7 @@ Each PR gets one mode:
    | 2 | #101 | nit | Bar.swift:10 | Naming | 👍 | url |
    | 3 | #98 | — | Baz.swift:7 | Earlier comment, now fixed | resolved | url |
 
-   - `#` numbers rows from 1 across the whole run. Rows sorted by severity (`critical`, `major`, `security`, `risky`, `nit`), then by PR.
+   - `#` numbers rows from 1 across the whole run. Rows sorted by severity (`critical`, `major`, `security`, `risky`, `nit`), then by PR number; rows with severity `—` (resolved threads, dropped comments) come last, by PR number.
    - Severity, exactly one of: `critical`, `major`, `security`, `risky`, `nit`; `—` for a resolved thread.
    - Action, exactly one of: `posted`, `👍`, `replied`, `resolved`, `dropped (<why>)`. With `--dry-run` use `would post`, `would 👍`, `would reply`, `would resolve`, and `—` for Link.
    - Every row except `dropped` and dry-run rows has a clickable URL. Empty cells show `—`.
