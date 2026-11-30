@@ -151,17 +151,21 @@ Each PR gets one mode:
 
    Line 1: `Reviewing as: <login> · Repo: <owner/repo> · Flags: <none | flags given>`
 
-   **Table 1, one row per PR** (every PR listed in step 2, reviewed or skipped):
+   **Table 1, one row per PR** (every PR listed in step 2 except drafts and own PRs, which go into the two summary lines below the table):
 
    | PR | Status | CI | Findings | Comments |
    |---|---|---|---|---|
    | #101 · Fix cart crash | commented | fail | 1 major, 2 nits | [1](url) [2](url) [3](url) |
    | #98 · Update footer | approved | pass | — | — |
-   | #95 · Tidy login | skipped (own PR) | — | — | — |
+   | #90 · Refactor cart | skipped (unchanged) | — | — | — |
 
+   Skipped (draft): 3 · #2149, #3303, #3485
+   Skipped (own PR): 2 · #3540, #3552
+
+   - The two summary lines come right after Table 1, one line each, only when the count is not 0: `Skipped (draft): <n> · #<number>, #<number>, …` and `Skipped (own PR): <n> · #<number>, …`. PR numbers only, no titles, ordered by number. Drafts and own PRs never get a Table 1 row.
    - Rows are ordered by `updatedAt`, oldest first.
    - PR: `#<number> · <title>`, cut to 40 characters with `…` added when it was cut.
-   - Status, exactly one of: `approved`, `commented`, `no findings`, `skipped (<reason>)`. Skip reasons, exactly: `draft`, `closed`, `own PR`, `already approved`, `unchanged`, `labeled (<label>)`, `over limit`, `error`. A dedup-only PR (👍 or reply only, no review) shows `commented`. With `--dry-run`, `approved` and `commented` read `would approve` and `would comment`.
+   - Status, exactly one of: `approved`, `commented`, `no findings`, `skipped (<reason>)`. Skip reasons, exactly: `closed`, `already approved`, `unchanged`, `labeled (<label>)`, `over limit`, `error` (`draft` and `own PR` use the summary lines, not rows; a PR that turns into a draft during the run is added to the draft line). A dedup-only PR (👍 or reply only, no review) shows `commented`. With `--dry-run`, `approved` and `commented` read `would approve` and `would comment`.
    - CI, exactly one of: `pass`, `fail`, `pending`, `—` (also `—` for skipped PRs).
    - Findings: counts by severity, most severe first, as `<n> <severity>` (`nit` plural `nits`), comma separated; `—` when none.
    - Comments: the numbers of this PR's Table 2 rows, each a link to that comment; `—` when none. With `--dry-run` there are no links, so show the plain row numbers.
@@ -187,7 +191,7 @@ Each PR gets one mode:
 
    After the tables, one totals line: `Totals: <n> reviewed · <n> skipped · <n> posted · <n> 👍 · <n> replied · <n> resolved · <n> errors`. With `--dry-run` the line starts `Totals (dry run, nothing posted):` and the action words become `would post`, `would 👍`, `would reply`, `would resolve`, each counting its Table 2 rows. If the 100-PR cap was hit, add `Cap of 100 reached; more PRs may be open.` Then list API errors, one per line, with the PR number.
 
-   If there was nothing to review (no PRs, or every PR skipped), print the header line, Table 1 with the skipped rows if any, and one line saying why. Do not print an empty Table 2.
+   If there was nothing to review (no PRs, or every PR skipped), print the header line, Table 1 with the skipped rows if any, the summary lines, and one line saying why. Do not print an empty Table 2.
 6. **Run log.** Unless `--dry-run`, write Table 2 (with the header line and the date) to `~/.claude/ios-ticket-flow/state/review-open-prs/last-run.md`, overwriting the previous run. Create the folder if missing.
 
 ## Guardrails
