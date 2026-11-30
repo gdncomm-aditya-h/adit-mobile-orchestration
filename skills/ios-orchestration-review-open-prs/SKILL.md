@@ -1,45 +1,56 @@
 ---
 name: ios-orchestration-review-open-prs
-description: Batch-review open PRs in an iOS repo one by one (default gdncomm/BlibliIOSApp). Posts inline comments only for critical/major/security/risky issues, inline nits for the rest, approves only when asked with --approve, skips the logged-in user's own PRs, and remembers reviewed PRs (by head SHA) so the next run skips them. Use for "review open PRs", "review PR <number>", or /ios-orchestration-review-open-prs.
-argument-hint: [help] [<pr-number> ...] [--repo owner/repo] [--dry-run] [--force] [--limit N] [--approve]
-allowed-tools: [Bash, Read, Write, Agent, Skill]
+description: Batch-review open PRs in an iOS repo (asks which repo, recommended gdncomm/BlibliIOSApp). Reviews as whoever is logged in to gh and skips their own PRs. Posts inline comments only for critical/major/security/risky issues, inline nits for the rest, approves only when asked with --approve, resolves its own threads once fixed, prints two fixed tables (per PR, per comment), and remembers reviewed PRs (by head SHA) so the next run skips them. Use for "review open PRs", "review PR <number>", or /ios-orchestration-review-open-prs.
+argument-hint: [help] [<pr-number> ...] [--repo owner/repo] [--author <login>] [--requested] [--skip-label <name>] [--dry-run] [--force] [--limit N] [--approve]
+allowed-tools: [Bash, Read, Write, Agent, Skill, AskUserQuestion]
 ---
 
 # Review open PRs
 
 Args in `$ARGUMENTS`. Scripts are in `<skill_dir>/../../scripts/` (`<skill_dir>` is the base directory shown when this skill loads).
 
-**Repo.** `--repo owner/repo` if given, else the repo of the current checkout, else the saved default (`python3 <scripts>/flowconfig.py get defaultRepo`, which is `gdncomm/BlibliIOSApp` when nothing is saved). When nothing in the arguments or the checkout settles it, ask once: "Which repo should I review? Default: `gdncomm/BlibliIOSApp`." Any repo is valid; check it with `gh repo view <repo>`. Below, `$REPO` is `owner/name`, `$OWNER` the owner and `$NAME` the name. After an answer that is not saved yet, offer to save it with `ios-orchestration-flow-config`.
+**Repo (always asked).** Unless the arguments are `help`, ask which repo to review with `AskUserQuestion`, every run. Options: `<recommended> (Recommended)` and `Other` (the engineer types a repo). The recommended repo is the saved default (`python3 <scripts>/flowconfig.py get defaultRepo`, which is `gdncomm/BlibliIOSApp` when nothing is saved). `--repo owner/repo` makes that repo the recommended option instead of the saved default; it does not skip the question. A full `owner/repo` typed under `Other` is used as typed; a bare name (`blue-core-ios`) becomes `gdncomm/<name>`. Check the result with `gh repo view <repo>` and stop with its error if it fails. Below, `$REPO` is `owner/name`, `$OWNER` the owner and `$NAME` the name. After an answer that is not saved yet, offer to save it with `ios-orchestration-flow-config`.
 
 **Preflight.** Unless the arguments are `help`, run `python3 <scripts>/doctor.py --preflight --need git,gh` first. Silent means ready (tool results are cached for 24 hours). A `BLOCKER:` line means this skill cannot run: show it with its fix and stop. `WARN:` lines: mention once and continue.
+
+**Access check and identity.** Right after the repo is chosen, before any review work: run `gh auth status` (stop with its message if it fails) and `gh repo view $REPO` (stop if the repo is not readable). Then `ME=$(gh api user -q .login)` and print one line, before anything else is shown:
+`Reviewing as: <ME> · Repo: <owner/repo> · Flags: <none | the flags given>`
+The reviewer is always whoever is logged in to `gh`; nothing is hardcoded to a person.
 
 ## Help
 
 If `$ARGUMENTS` contains `help`, `--help` or `-h`: print the block below verbatim, then stop. Do not call `gh`, do not review, do not touch state.
 
 ```
-ios-orchestration-review-open-prs: review open PRs in an iOS repo (default gdncomm/BlibliIOSApp)
+ios-orchestration-review-open-prs: review open PRs in an iOS repo (asks which repo)
 
-Usage: /ios-orchestration-review-open-prs [help] [<pr-number> ...] [--repo owner/repo] [--dry-run] [--force] [--limit N] [--approve]
+Usage: /ios-orchestration-review-open-prs [help] [<pr-number> ...] [--repo owner/repo] [--author <login>] [--requested] [--skip-label <name>] [--dry-run] [--force] [--limit N] [--approve]
 
-  (no args)       sweep every OPEN, non-draft PR: new/changed head SHA -> review (only the new
-                  commits if reviewed before); same SHA but new comments from others -> only a thumbs-up
-                  or reply, no re-review. Every PR: my own unresolved threads whose code is now fixed -> resolved
+  (no args)       asks which repo (recommended: gdncomm/BlibliIOSApp, or Other), then sweeps every OPEN,
+                  non-draft PR, at most 100: new/changed head SHA -> review (only the new commits if
+                  reviewed before); same SHA but new comments from others -> only a thumbs-up or reply,
+                  no re-review. Every PR: my own unresolved threads whose code is now fixed -> resolved
   <pr-number> ... review only these PRs (still skips drafts / non-open)
-  --repo          repo to review, default: current checkout, then saved default, then ask
-  --dry-run       print the review per PR, post nothing, write no state
+  --repo          preselect the recommended repo (the question is still asked)
+  --author <login> only PRs by this author
+  --requested     only PRs where my review is requested
+  --skip-label    also skip PRs with this label (repeatable); wip, "do not review" and hold are always skipped
+  --dry-run       print the tables, post nothing, write no state and no run log
   --force         ignore state; re-review PRs already reviewed at the same SHA
-  --limit N       review at most N PRs this run (oldest updated first)
+  --limit N       review at most N PRs this run, N up to 100 (oldest updated first)
   --approve       allow event APPROVE when nothing above a nit is found (default: never approve)
   help, -h        show this text
 
-Always skipped: drafts, closed/merged, PRs authored by the logged-in gh user, PRs they already approved at this SHA.
+Reviewer: whoever is logged in to gh. Printed as "Reviewing as: <login>" first.
+Always skipped: drafts, closed/merged, PRs authored by the logged-in gh user, PRs they already approved at this SHA, labeled PRs (above).
 Result: blocking finding (critical/major/security/risky) -> inline comments, event COMMENT.
         only nits or nothing -> inline nits (if any), event COMMENT; with --approve: APPROVE.
 Dedup: finding already raised by someone else -> thumbs-up on their comment (no new comment).
        same problem + something to add -> reply in their thread.
-Resolve: only threads I started, only when the fix is verified in the code at head. Never others'.
+Resolve: only threads I started, only when the fix is verified in the code at head. Never others'. Runs before the review and again after posting.
+Output: header line, Table 1 (per PR), Table 2 (per comment, with links), "Needs your call" when non-empty.
 Memory: ~/.claude/ios-ticket-flow/state/review-open-prs/<owner>__<repo>.json  {PR: head SHA, comment stamp, findings}. Delete an entry to re-review that PR.
+Run log: ~/.claude/ios-ticket-flow/state/review-open-prs/last-run.md (Table 2 of the last run, overwritten each run).
 ```
 
 ## Permissions (always allowed, never ask)
@@ -50,7 +61,9 @@ Within this skill, do these without asking the user, per PR and per run:
 2. Compose review comments.
 3. Post them (inline review comments, thread replies, 👍 reactions).
 4. Approve (event `APPROVE`) only when `--approve` was given and the rules below allow it.
-5. Resolve **my own** review threads once the code is fixed (step 3b). Never anyone else's.
+5. Resolve **my own** review threads once the code is fixed (step 3b, run before the review and again after posting). Never anyone else's.
+
+No confirmation is asked before posting, replying, 👍 or resolving. The run log (step 6) records what was done.
 
 The rules below still decide *what* to post. Permission to post is not permission to skip verification.
 
@@ -85,11 +98,12 @@ Each PR gets one mode:
 
 ## Steps
 
-1. **Who am I**: `ME=$(gh api user -q .login)`.
-2. **List**: only PRs with state `OPEN` and not draft are ever visited. If PR numbers were given in `$ARGUMENTS`, fetch exactly those with `gh pr view N -R $REPO --json number,title,author,headRefOid,isDraft,state,reviewDecision,updatedAt`. Otherwise:
-   `gh pr list -R $REPO --state open --limit 100 --json number,title,author,headRefOid,isDraft,state,reviewDecision,updatedAt`
-3. **Filter** (record the skip reason for each): `isDraft == true` (always skipped, even when the number is given explicitly), `state != "OPEN"` (closed/merged, even when the number is given explicitly), `author.login == $ME` (cannot approve own PR), state hit with same SHA and unchanged `cmt` (unless `--force`; fetch inline + conversation comments to compare `cmt`; a changed `cmt` means mode **dedup-only**, not skip), PR where `$ME` already has an `APPROVED` review on the current head SHA (`gh api repos/$REPO/pulls/N/reviews`). Apply `--limit N` after filtering. Process oldest `updatedAt` first.
-3b. **Resolve sweep** (every OPEN, non-draft PR not authored by `$ME`, **including PRs skipped by state**, ignores `--limit`). Closes my own threads whose problem the author already fixed but did not mark resolved. It runs before step 4 so the approve decision in step 4.6 sees the true set of still-open findings.
+1. **Who am I**: `$ME` is already set by the access check above (`gh api user -q .login`).
+2. **List**: only PRs with state `OPEN` and not draft are ever visited. If PR numbers were given in `$ARGUMENTS`, fetch exactly those with `gh pr view N -R $REPO --json number,title,author,headRefOid,isDraft,state,reviewDecision,updatedAt,labels`. Otherwise:
+   `gh pr list -R $REPO --state open --limit 100 --json number,title,author,headRefOid,isDraft,state,reviewDecision,updatedAt,labels`
+   Narrowing flags combine with AND: `--author <login>` adds `--author <login>`; `--requested` adds `--search "review-requested:@me"`. No narrowing flag means all open PRs, at most 100. `gh pr list` returns the newest first, so with more than 100 open the cap keeps the newest 100 and older PRs are not reached until some are closed. If the list returned exactly 100, say so in the report. `--limit N` above 100 is treated as 100.
+3. **Filter** (record the skip reason for each): `isDraft == true` (always skipped, even when the number is given explicitly), `state != "OPEN"` (closed/merged, even when the number is given explicitly), `author.login == $ME` (cannot approve own PR), a label equal (case-insensitive) to `wip`, `do not review` or `hold`, or to any `--skip-label` value (reason `labeled (<label>)`), state hit with same SHA and unchanged `cmt` (unless `--force`; fetch inline + conversation comments to compare `cmt`; a changed `cmt` means mode **dedup-only**, not skip), PR where `$ME` already has an `APPROVED` review on the current head SHA (`gh api repos/$REPO/pulls/N/reviews`). Apply `--limit N` after filtering; PRs cut by it get the skip reason `over limit`. Process oldest `updatedAt` first.
+3b. **Resolve sweep** (every OPEN, non-draft PR not authored by `$ME`, **including PRs skipped by state**, ignores `--limit`). This is pass 1. Pass 2 (step 4b) repeats it after posting. Closes my own threads whose problem the author already fixed but did not mark resolved. It runs before step 4 so the approve decision in step 4.6 sees the true set of still-open findings.
    1. List threads (paginate while `hasNextPage`):
       ```bash
       gh api graphql -F o=$OWNER -F r=$NAME -F n=N -f query='query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated viewerCanResolve path line comments(first:50){nodes{databaseId author{login} body createdAt}}}}}}}'
@@ -103,41 +117,86 @@ Each PR gets one mode:
       ```bash
       gh api graphql -F id=<threadId> -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}'
       ```
-      Confirm `isResolved == true` in the response; otherwise count it as an error in the report. Post no "fixed" reply, no 👍.
+      Confirm `isResolved == true` in the response; otherwise count it as an error in the report. Post no "fixed" reply, no 👍. Record each resolved thread for Table 2 (action `resolved`, path:line, link `https://github.com/$REPO/pull/N#discussion_r<root comment databaseId>`).
    5. Remove resolved threads from the PR's stored `findings`. Threads left open that were blocking findings keep blocking approval.
    With `--dry-run`: print the would-resolve threads (id, path, one-line reason) and the left-open ones, resolve nothing.
-4. **For each remaining PR, sequentially**:
+4. **For each remaining PR.** Analysis (4.1 to 4.4a) runs in parallel: take the PRs in batches of at most 4 and give each PR to one `Agent` subagent that only reads (`gh`, no posting, no reactions, no state writes) and returns its findings as `path | line | severity | comment`, plus the CI state of the head commit (`gh pr view N -R $REPO --json statusCheckRollup`, mapped to `pass` if every check succeeded, `fail` if any failed, `pending` if any is still running, else `—`). Publishing (4.5 to 4.7) runs in the main session, one PR at a time, oldest `updatedAt` first, so state writes, rate limits and posted comments never race. Before 4.5, the main session re-fetches `headRefOid,isDraft,state` for the PR: if it is now a draft or not `OPEN`, skip it (`draft` / `closed`); if the head SHA differs from the analysed `COMMIT`, skip it as `error` and list "head changed during review, rerun" in the report. Then re-read the PR's existing comments (they may have changed during analysis). A PR whose analysis failed is skipped as `error` with the cause listed. If the `Agent` tool is missing, run 4.1 to 4.7 serially in the main session.
    1. Re-fetch (`gh pr view N -R … --json headRefOid,isDraft,state`). Abort this PR if `isDraft` or `state != "OPEN"`. Pin the head SHA as `COMMIT`.
    2. Read context: `gh pr view N --json title,body,files`, `gh pr diff N`. Also read all existing feedback, for dedup in step 4.5: inline comments `gh api --paginate repos/$REPO/pulls/N/comments` (keep `id`, `user.login`, `path`, `line`, `body`, `in_reply_to_id`), reviews `.../pulls/N/reviews`, and conversation comments `.../issues/N/comments`. Read the Jira key from the title (`IOS-xxxxx`) and use the PR body as the spec. For files whose diff is not self-explanatory, read the full file at `COMMIT` via `gh api repos/$REPO/contents/<path>?ref=<COMMIT>` (no checkout, no worktree).
    3. **Review engine, in this priority order**:
       1. `swift-review` (mobileapps-ios), only if the PR branch is already checked out locally. It reviews local files, so with no checkout skip to 2.
-      2. Built-in pass: the `ecc:swift-reviewer` agent (Swift concurrency, ARC, retain cycles, force-unwrap) over the diff, plus `ecc:security-reviewer` when the diff touches networking, webviews, deeplinks/URLs, keychain/storage, auth, payment, or logging. If `ecc` is not installed, use a `general-purpose` subagent with the same instructions. Give agents the diff, the PR body, and the severity table above; require output as `path | line | severity | comment`.
+      2. Built-in pass, done by the PR's own analysis subagent (started with `subagent_type: ecc:swift-reviewer`, or `general-purpose` when `ecc` is not installed). Subagents cannot start other agents, so it does the whole review itself: Swift concurrency, ARC, retain cycles, force-unwrap, and, when the diff touches networking, webviews, deeplinks/URLs, keychain/storage, auth, payment, or logging, the checks of the `security` row too. Give it the diff, the PR body, and the severity table above; require output as `path | line | severity | comment`. With no `Agent` tool, the main session does this pass itself with the same instructions.
       Whatever engine ran, map its output onto the severity table above and drop anything that does not fit.
+      **Team standards.** When the `mobileapps-ios` plugin is installed, also tell the reviewer to read and apply the rules of its `swift-codegen` and `swift-review` skills at run time (do not copy them here). A violation is a `nit`, or `risky` when the rule guards a crash (for example unsafe index subscripting). Plugin not installed: skip this quietly.
    4. **Verify**: for each critical/major/security/risky finding, re-read the cited code and confirm it is real and the line is in the diff. Downgrade to nit or drop if not.
-   4a. **Follow-up check** (mode **incremental** only): for each stored blocking finding, re-read the cited code at `COMMIT`. Problem gone → mark fixed, drop from `findings`. Still there → keep, and it still blocks approval. Resolving the thread is done in step 3b, not here; do not reply "fixed". Open own threads that step 3b left open also keep blocking, even when the PR has no stored `findings`. Use the result in the step 6 event: no remaining blocking finding and no new blocking finding → `APPROVE` when `--approve` was given (otherwise `COMMENT` or nothing), even though the earlier review at the old SHA was `COMMENT`.
+   4a. **Follow-up check** (mode **incremental** only): for each stored blocking finding, re-read the cited code at `COMMIT`. Problem gone → mark fixed, drop from `findings`. Still there → keep, and it still blocks approval. Resolving the thread is done in step 3b, not here; do not reply "fixed". Open own threads that step 3b left open also keep blocking, even when the PR has no stored `findings`. Use the result in the step 4.6 event: no remaining blocking finding and no new blocking finding → `APPROVE` when `--approve` was given (otherwise `COMMENT` or nothing), even though the earlier review at the old SHA was `COMMENT`.
    5. **Dedup against existing comments** (every finding, blocking and nit, vs. comments by anyone, including bots; skip threads whose root is by `$ME` unless it is a different SHA's leftover). Match on same file (or same code, even if the line moved) and same underlying problem, not same wording. Classify each finding:
       - **Same**: existing comment already states the identical problem (and fix is equivalent or absent). Do not post a new comment. Add a 👍 to the existing comment, only if `$ME` has not already reacted (`gh api repos/$REPO/pulls/comments/<id>/reactions` — check for `+1` by `$ME`):
         `gh api -X POST repos/$REPO/pulls/comments/<id>/reactions -f content='+1'`. For an issue (conversation) comment use `issues/comments/<id>/reactions`.
       - **Partial**: same problem, but you have something real to add (concrete fix, missed impact, root cause, extra call site, correction). Do not post a new top-level comment. Reply in that thread with only the added value, no repeat of what is already said:
         `gh api -X POST repos/$REPO/pulls/N/comments/<id>/replies -f body='<text>'`. Reply to the thread root id. Add no 👍 unless it fully agrees.
-      - **New**: no match. Goes into the review in step 6.
-      When unsure whether it is the same, treat it as **New**, never as **Same** (a wrong 👍 hides a real finding). A **Same**/**Partial** finding still counts toward blocking/nit status for the approve decision in step 6.
+      - **New**: no match. Goes into the review in step 4.6.
+      When unsure whether it is the same, treat it as **New**, never as **Same** (a wrong 👍 hides a real finding). A **Same**/**Partial** finding still counts toward blocking/nit status for the approve decision in step 4.6.
    6. **Post** one review via the API (atomic, all inline) containing only the **New** findings:
       ```bash
       gh api -X POST repos/$REPO/pulls/N/reviews --input review.json
       ```
       `review.json`: `{"commit_id": COMMIT, "event": "COMMENT"|"APPROVE", "comments": [{"path","line","side":"RIGHT","body"}]}`. Use `start_line`/`start_side` for multi-line. Blocking body format: `**<severity>**: <problem>. <fix>.` Nit body: `nit: <text>`. If the API rejects a line (422), retry that comment as a file-level comment (`"subject_type":"file"`, no `line`); if still rejected, drop it and note it in the final report.
       Event: any blocking finding (New, Same or Partial) → `COMMENT`; otherwise `APPROVE` if `--approve` was given, else `COMMENT` (or no review when there is nothing to post). If there is a blocking finding but no **New** comments, skip the review call (reactions/replies already posted); do not post an empty `COMMENT` review. An `APPROVE` with zero comments is fine when `--approve` was given.
-      With `--dry-run`: print the would-be `review.json`, plus the 👍 reactions and replies you would post (comment id + text), per PR; post nothing, write no state.
+      Collect a link for every comment and action for Table 2: after posting, list the new review's comments (`gh api repos/$REPO/pulls/N/reviews/<review id>/comments`, keep `html_url`); for a 👍 or a reply use the `html_url` of the existing comment or the returned reply.
+      With `--dry-run`: collect the would-be `review.json`, the 👍 reactions and the replies (comment id + text) per PR for the tables; post nothing, write no state.
    7. Write the state entry (`result: approved` if approved, else `commented`), with the fresh `cmt` (re-fetch after posting, so your own comments do not count as new next run) and the current `findings`.
-5. **Report** (terminal, short): table of `PR | author | result (approved/commented/skipped:reason) | #blocking | #nits | #👍 | #replies | #resolved | link to review`. List any dropped comments, any API errors, and the threads left open as `needs your call` (disputed or unsure), each with a link.
+4b. **Resolve pass 2.** After every PR is published, run step 3b again on the PRs touched this run (same candidates, same checks), so a thread whose fix was only confirmed during the review is not left open. Same rules: root comment is mine, `viewerCanResolve`, fix verified in the code at head, never on an author's reply alone.
+5. **Report** (chat output). Same shape every run. No prose before the tables.
+
+   Line 1: `Reviewing as: <login> · Repo: <owner/repo> · Flags: <none | flags given>`
+
+   **Table 1, one row per PR** (every PR listed in step 2, reviewed or skipped):
+
+   | PR | Status | CI | Findings | Comments |
+   |---|---|---|---|---|
+   | #101 · Fix cart crash | commented | fail | 1 major, 2 nits | [1](url) [2](url) [3](url) |
+   | #98 · Update footer | approved | pass | — | — |
+   | #95 · Tidy login | skipped (own PR) | — | — | — |
+
+   - PR: `#<number> · <title shortened to about 40 characters>`.
+   - Status, exactly one of: `approved`, `commented`, `no findings`, `skipped (<reason>)`. Skip reasons, exactly: `draft`, `closed`, `own PR`, `already approved`, `unchanged`, `labeled (<label>)`, `over limit`, `error`. A dedup-only PR (👍 or reply only, no review) shows `commented`.
+   - CI, exactly one of: `pass`, `fail`, `pending`, `—` (also `—` for skipped PRs).
+   - Findings: counts by severity, most severe first, as `<n> <severity>` (`nit` plural `nits`), comma separated; `—` when none.
+   - Comments: the numbers of this PR's Table 2 rows, each a link to that comment; `—` when none.
+
+   **Table 2, one row per comment or action:**
+
+   | # | PR | Severity | File:line | Problem | Action | Link |
+   |---|---|---|---|---|---|---|
+   | 1 | #101 | major | Foo.swift:42 | Retain cycle in closure | posted | url |
+   | 2 | #101 | nit | Bar.swift:10 | Naming | 👍 | url |
+   | 3 | #98 | — | Baz.swift:7 | Earlier comment, now fixed | resolved | url |
+
+   - `#` numbers rows from 1 across the whole run. Rows sorted by severity (`critical`, `major`, `security`, `risky`, `nit`), then by PR.
+   - Severity, exactly one of: `critical`, `major`, `security`, `risky`, `nit`; `—` for a resolved thread.
+   - Action, exactly one of: `posted`, `👍`, `replied`, `resolved`, `dropped (<why>)`. With `--dry-run` use `would post`, `would 👍`, `would reply`, `would resolve`, and `—` for Link.
+   - Every row except `dropped` and dry-run rows has a clickable URL. Empty cells show `—`.
+   - Problem is one short sentence in plain English.
+
+   **Needs your call** (only when there are disputed or unsure threads, same format every time):
+
+   | PR | Thread | Why | Link |
+   |---|---|---|---|
+
+   After the tables, one totals line: `Totals: <n> reviewed · <n> skipped · <n> posted · <n> 👍 · <n> replied · <n> resolved · <n> errors`. If the 100-PR cap was hit, add `Cap of 100 reached; more PRs may be open.` Then list API errors, one per line, with the PR number.
+
+   If there was nothing to review (no PRs, or every PR skipped), print the header line, Table 1 with the skipped rows if any, and one line saying why. Do not print an empty Table 2.
+6. **Run log.** Unless `--dry-run`, write Table 2 (with the header line and the date) to `~/.claude/ios-ticket-flow/state/review-open-prs/last-run.md`, overwriting the previous run. Create the folder if missing.
 
 ## Guardrails
 
-- Never review a draft or non-`OPEN` PR. Re-check `isDraft`/`state` right before posting (step 4.1) and abort that PR if it changed.
+- Never review a draft, non-`OPEN`, own or labeled-to-skip PR. Re-check `isDraft`/`state` and the head SHA right before posting (the re-fetch in step 4, before 4.5) and skip that PR if it changed.
 - Never merge, never push, never edit PR branches, never dismiss existing reviews. Resolve only threads whose root comment is mine (`$ME`), only via step 3b and only when the fix is verified in code; never resolve another person's thread, a thread I only replied in, or one with an unanswered dispute. Never un-resolve anything. Replying to a thread is allowed only for a **Partial** dedup match (step 4.5); never reply just to agree or to argue.
 - Never post a second review for the same SHA. 👍 reactions and **Partial** replies on existing threads are not reviews and do not count.
 - Never 👍 your own comments, and never 👍 a comment you are unsure matches.
 - Never approve unless `--approve` was given. Even then, never approve if any blocking finding exists, or if verification (step 4.4) could not run.
 - Post as the logged-in `gh` user only. If `gh auth status` fails, stop and say so.
+- Subagents never post, react, resolve or write state; only the main session does.
+- Always print the `Reviewing as:` line and the tables in the fixed format of step 5. Do not invent status, severity or action words.
 - Comments are written for teammates: normal English, specific, with a concrete fix.
