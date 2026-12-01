@@ -1,7 +1,7 @@
 ---
 name: ios-orchestration-review-open-prs
-description: Batch-review open PRs in an iOS repo (asks which repo, recommended gdncomm/BlibliIOSApp). Reviews as whoever is logged in to gh and skips their own PRs. Posts inline comments only for critical/major/security/risky issues, inline nits for the rest, approves only when asked with --approve, resolves its own threads once fixed, prints two fixed tables (per PR, per comment), and remembers reviewed PRs (by head SHA) so the next run skips them. Use for "review open PRs", "review PR <number>", or /ios-orchestration-review-open-prs.
-argument-hint: [help] [<pr-number> ...] [--repo owner/repo] [--author <login>] [--requested] [--skip-label <name>] [--dry-run] [--force] [--limit N] [--approve]
+description: Batch-review open PRs in an iOS repo (asks which repo, recommended gdncomm/BlibliIOSApp). Reviews as whoever is logged in to gh and skips their own PRs. Posts inline comments only for critical/major/security/risky issues, inline nits for the rest, approves automatically when no blocking finding remains, resolves its own threads once fixed, prints two fixed tables (per PR, per comment), and remembers reviewed PRs (by head SHA) so the next run skips them. Use for "review open PRs", "review PR <number>", or /ios-orchestration-review-open-prs.
+argument-hint: [help] [<pr-number> ...] [--repo owner/repo] [--author <login>] [--requested] [--skip-label <name>] [--dry-run] [--force] [--limit N]
 allowed-tools: [Bash, Read, Write, Agent, Skill, AskUserQuestion]
 ---
 
@@ -25,7 +25,7 @@ If `$ARGUMENTS` contains `help`, `--help` or `-h`: print the block below verbati
 ```
 ios-orchestration-review-open-prs: review open PRs in an iOS repo (asks which repo)
 
-Usage: /ios-orchestration-review-open-prs [help] [<pr-number> ...] [--repo owner/repo] [--author <login>] [--requested] [--skip-label <name>] [--dry-run] [--force] [--limit N] [--approve]
+Usage: /ios-orchestration-review-open-prs [help] [<pr-number> ...] [--repo owner/repo] [--author <login>] [--requested] [--skip-label <name>] [--dry-run] [--force] [--limit N]
 
   (no args)       asks which repo (recommended: your saved default, else gdncomm/BlibliIOSApp, or Other), then sweeps every OPEN,
                   non-draft PR, at most 100: new/changed head SHA -> review (only the new commits if
@@ -39,13 +39,12 @@ Usage: /ios-orchestration-review-open-prs [help] [<pr-number> ...] [--repo owner
   --dry-run       print the tables, post nothing, write no state and no run log
   --force         ignore state; re-review PRs already reviewed at the same SHA
   --limit N       review at most N PRs this run, N up to 100 (oldest updated first)
-  --approve       allow event APPROVE when nothing above a nit is found (default: never approve)
   help, -h        show this text
 
 Reviewer: whoever is logged in to gh. Printed as "Reviewing as: <login>" first.
 Always skipped: drafts, closed/merged, PRs authored by the logged-in gh user, PRs they already approved at this SHA, labeled PRs (above).
 Result: blocking finding (critical/major/security/risky) -> inline comments, event COMMENT.
-        only nits -> inline nits, event COMMENT; with --approve: APPROVE. Nothing at all -> nothing posted (APPROVE only with --approve).
+        only nits -> inline nits, event APPROVE. Nothing at all -> APPROVE with no comments (see Approval in the Rules).
 Dedup: finding already raised by someone else -> thumbs-up on their comment (no new comment).
        same problem + something to add -> reply in their thread.
 Resolve: only threads I started, only when the fix is verified in the code at head. Never others'. Runs before the review and again after posting.
@@ -61,7 +60,7 @@ Within this skill, do these without asking the user, per PR and per run:
 1. Read everything on the PR via `gh`: metadata, diff, files, reviews, inline comments, issue comments, reactions.
 2. Compose review comments.
 3. Post them (inline review comments, thread replies, 👍 reactions).
-4. Approve (event `APPROVE`) only when `--approve` was given and the rules below allow it.
+4. Approve (event `APPROVE`) whenever the Approval rules below allow it; no flag is needed.
 5. Resolve **my own** review threads once the code is fixed (step 3b, run before the review and again after posting). Never anyone else's.
 
 No confirmation is asked before posting, replying, 👍 or resolving. The run log (step 6) records what was done.
@@ -81,7 +80,8 @@ The rules below still decide *what* to post. Permission to post is not permissio
 - Every finding is an **inline** comment on one diff line; the same problem at several lines is one finding per line (each its own comment and Table 2 row), with one exception: identical nits (same rule, same kind of fix, even if the code at each site differs) on several lines of a PR are collapsed into one finding, posted on the first line (first by full repository path, then by line) with the other `file:line` places listed in its text, and one Table 2 row. Blocking findings are never collapsed. Never write an overview comment.
 - Review body stays empty (GitHub requires none for `COMMENT`/`APPROVE`).
 - Only blocking findings present → event `COMMENT`. Never `REQUEST_CHANGES`.
-- Zero findings, or nits only → event `COMMENT` with the nits inline. Only with `--approve` is the event `APPROVE`. With no comments at all and no `--approve`, post nothing and record the PR with `result: commented` and empty `findings` (GitHub needs a body for an empty `COMMENT`); its Table 1 status is `no findings`.
+- Zero findings, or nits only → event `APPROVE` with the nits inline (none when there are no findings), when the Approval rules below allow it; otherwise event `COMMENT`, or no review when there is nothing to post (GitHub needs a body for an empty `COMMENT`; record the PR with `result: commented` and its Table 1 status is `no findings`).
+- **Approval**: approve when all hold: no blocking finding (New, Same or Partial) and no open own thread of mine that step 3b left open as blocking; verification (step 4.4) could run; the PR is still `OPEN`, not a draft, not authored by `$ME`, and `$ME` has not already approved this head SHA; the mode is **full** or **incremental** (a **dedup-only** pass posts no review, so it never approves). When any of these fails, never approve; post `COMMENT` instead.
 - Only comment on lines this PR added or changed (a changed line has changed code tokens; a line whose only change is whitespace or wrapping does not count). No praise comments. No speculative findings: when a finding cannot be verified, drop it. Use `nit` only for verified, low-impact issues.
 
 ## State (memory)
@@ -130,20 +130,20 @@ Each PR gets one mode:
       Whatever engine ran, map its output onto the severity table above and drop anything that does not fit.
       **Team standards.** Once per run, before the first analysis, the main session checks whether `mobileapps-ios:swift-codegen` and `mobileapps-ios:swift-review` are in its available-skills list. If either is, it loads whichever are present with the `Skill` tool for reference only (do not run their steps, prompts, file edits or output formats), reads their rules, and pastes into every analysis prompt only the rules about code constructs the diff touches (not the whole list; leave out rules about creating files, adding lint entries, asking the user or invoking other skills), so the subagent never has to load them (do not copy the rules into this file). With no subagents, the main session applies those rules itself during its own pass. Whatever severity levels those skills use, map each finding by effect onto the severity table above; a rule about style, naming or structure is a `nit`. A rule applies wherever its own scope says; when a general rule (for example no magic literals) also covers an added line in an edited file, it applies there too: an inline accessibility identifier on an added line is a `nit` under the magic-literal rule, even in an edited file. Do not apply these rules to test files (paths containing `SwiftTesting` or ending in `Tests.swift` or `Test.swift`); the severity table still applies there. Apply these rules only to lines this PR added or changed; rules scoped to new files or new views apply only to files the PR adds. Only rules about correctness, safety, naming, structure and localization of production code count; a hardcoded user-facing string that should be localized is a `nit`. The rule against passing inline calls as arguments counts only for calls that create objects or values (initializers, factories, `make…` helpers), not for localized-string accessors or plain property reads. Formatting, whitespace, indentation, documentation-comment and lifecycle or action logging rules are never findings. Using an existing shared UI component (under `Common/LiquidGlass` or `Common/BM_Helper`) satisfies the team rule that component implements; never flag its use. A violation is a `nit`, or `risky` when the rule guards a crash (for example unsafe index subscripting). Neither skill available: add the line `Note: mobileapps-ios not installed; team standards not applied.` to the report and continue.
    4. **Verify**: for each critical/major/security/risky finding, re-read the cited code and confirm it is real and the line is in the diff. Readable means files of `$REPO` at `COMMIT` fetched with `gh api repos/$REPO/contents/<path>?ref=<COMMIT>` (or in the PR diff). To find other files such as callers you may use `gh search code` to locate them (it only indexes the default branch), but a finding is confirmed only after reading each file at `COMMIT` that way; anything else (other repositories, SDK sources, binary pods, vendored `Pods/`) is unreadable. A finding of any severity that needs unreadable code cannot be confirmed: drop it and count it as unverified (the `Unverified` line in step 5). A finding that fails a check against readable code is speculative: drop it and list it nowhere. For any other finding, drop it if it cannot be confirmed; downgrade to `nit` only if it is confirmed but low impact.
-   4a. **Follow-up check** (mode **incremental** only): for each stored blocking finding, re-read the cited code at `COMMIT`. Problem gone → mark fixed, drop from `findings`. Still there → keep, and it still blocks approval. Resolving the thread is done in step 3b, not here; do not reply "fixed". Open own threads that step 3b left open also keep blocking, even when the PR has no stored `findings`. Use the result in the step 4.6 event: no remaining blocking finding and no new blocking finding → `APPROVE` when `--approve` was given (otherwise `COMMENT` or nothing), even though the earlier review at the old SHA was `COMMENT`.
+   4a. **Follow-up check** (mode **incremental** only): for each stored blocking finding, re-read the cited code at `COMMIT`. Problem gone → mark fixed, drop from `findings`. Still there → keep, and it still blocks approval. Resolving the thread is done in step 3b, not here; do not reply "fixed". Open own threads that step 3b left open also keep blocking, even when the PR has no stored `findings`. Use the result in the step 4.6 event: no remaining blocking finding and no new blocking finding → `APPROVE` (when the Approval rules allow it), even though the earlier review at the old SHA was `COMMENT`.
    5. **Dedup against existing comments** (every finding, blocking and nit, vs. comments by anyone, including bots; skip threads whose root is by `$ME`; steps 3b and 4a handle those). Match on same file (or same code, even if the line moved) and same underlying problem, not same wording. Classify each finding:
       - **Same**: existing comment already states the identical problem (and fix is equivalent or absent). Do not post a new comment. Add a 👍 to the existing comment, only if `$ME` has not already reacted (`gh api repos/$REPO/pulls/comments/<id>/reactions` — check for `+1` by `$ME`):
         `gh api -X POST repos/$REPO/pulls/comments/<id>/reactions -f content='+1'`. For an issue (conversation) comment use `issues/comments/<id>/reactions`.
       - **Partial**: same problem, but you have something real to add (concrete fix, missed impact, root cause, extra call site, correction). Do not post a new top-level comment. Reply in that thread with only the added value, no repeat of what is already said:
         `gh api -X POST repos/$REPO/pulls/N/comments/<id>/replies -f body='<text>'`. Reply to the thread root id. Add no 👍 unless it fully agrees.
       - **New**: no match. Goes into the review in step 4.6.
-      When unsure whether it is the same, treat it as **New**, never as **Same** (a wrong 👍 hides a real finding). A **Same**/**Partial** finding still counts toward blocking/nit status for the approve decision in step 4.6.
+      When unsure whether it is the same, treat it as **New**, never as **Same** (a wrong 👍 hides a real finding). A **Same**/**Partial** finding still counts toward blocking/nit status for the approval decision in step 4.6.
    6. **Post** one review via the API (atomic, all inline) containing only the **New** findings:
       ```bash
       gh api -X POST repos/$REPO/pulls/N/reviews --input review.json
       ```
       `review.json`: `{"commit_id": COMMIT, "event": "COMMENT"|"APPROVE", "comments": [{"path","line","side":"RIGHT","body"}]}`. Use `start_line`/`start_side` for multi-line. Blocking body format: `**<severity>**: <problem>. <fix>.` Nit body: `nit: <text>`. If the API rejects a line (422), retry that comment as a file-level comment (`"subject_type":"file"`, no `line`); if still rejected, drop it and add a line for it to the error list (it counts toward `errors`).
-      Event: any blocking finding (New, Same or Partial) → `COMMENT`; otherwise `APPROVE` if `--approve` was given, else `COMMENT` (or no review when there is nothing to post). If there is a blocking finding but no **New** comments, skip the review call (reactions/replies already posted); do not post an empty `COMMENT` review. Nits only and no `--approve`: post a `COMMENT` review with the nits (status `commented`). An `APPROVE` with zero comments is fine when `--approve` was given. Open own threads that step 3b left open also keep blocking, in every mode (full, incremental and dedup-only).
+      Event: any blocking finding (New, Same or Partial) → `COMMENT`; otherwise `APPROVE` when the Approval rules allow it, else `COMMENT` (or no review when there is nothing to post). If there is a blocking finding but no **New** comments, skip the review call (reactions/replies already posted); do not post an empty `COMMENT` review. Nits only: post an `APPROVE` review with the nits (status `approved`). An `APPROVE` with zero comments is fine. Open own threads that step 3b left open also keep blocking, in every mode (full, incremental and dedup-only).
       Collect a link for every comment and action for Table 2: after posting, list the new review's comments (`gh api repos/$REPO/pulls/N/reviews/<review id>/comments`, keep `html_url`); for a 👍 or a reply use the `html_url` of the existing comment or the returned reply.
       With `--dry-run`: collect the would-be `review.json`, the 👍 reactions and the replies (comment id + text) per PR for the tables; post nothing, write no state.
    7. Write the state entry (`result: approved` if approved, else `commented`, also when nothing was posted or the PR had no findings), with the fresh `cmt` (re-fetch after posting, so your own comments do not count as new next run) and the current `findings`.
@@ -201,7 +201,7 @@ Each PR gets one mode:
 - Never merge, never push, never edit PR branches, never dismiss existing reviews. Resolve only threads whose root comment is mine (`$ME`), only via step 3b and only when the fix is verified in code; never resolve another person's thread, a thread I only replied in, or one with an unanswered dispute. Never un-resolve anything. Replying to a thread is allowed only for a **Partial** dedup match (step 4.5); never reply just to agree or to argue.
 - Never post a second review for the same SHA. 👍 reactions and **Partial** replies on existing threads are not reviews and do not count.
 - Never 👍 your own comments, and never 👍 a comment you are unsure matches.
-- Never approve unless `--approve` was given. Even then, never approve if any blocking finding exists, or if verification (step 4.4) could not run.
+- Approve whenever the Approval rules allow it. Never approve if any blocking finding exists, if verification (step 4.4) could not run, or in a dedup-only pass.
 - Post as the logged-in `gh` user only. If `gh auth status` fails, stop and say so.
 - Subagents never post, react, resolve or write state; only the main session does.
 - Always print the `Reviewing as:` line and the tables in the fixed format of step 5. Do not invent status, severity or action words.

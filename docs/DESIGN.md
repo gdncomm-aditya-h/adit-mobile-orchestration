@@ -41,7 +41,7 @@ The first version of this repo was an installer (nine `adit-workflow-*` skills, 
 
 ### Calls made without asking
 
-- `review-open-prs` comments only by default and needs `--approve` to approve, because a bot approval can count as a human review.
+- `review-open-prs` approves automatically when no blocking finding remains and otherwise comments. No flag is needed.
 - `reply-pr-comments` writes plain English. The terse caveman style made the replies hard for teammates to read.
 - `audit-changes` fixes only must-fix and should-fix findings, so the diff does not grow.
 - `graphify` was not moved, because it is a renamed upstream skill unrelated to the iOS flow.
