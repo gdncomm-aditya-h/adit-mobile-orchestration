@@ -186,5 +186,50 @@ class PluginTest(unittest.TestCase):
         self.assertEqual({m["name"] for m in out["missing"]}, {"superpowers", "ponytail", "ecc"})
 
 
+class TestForgeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.saved = {k: os.environ.get(k) for k in ("HOME", "TEST_FORGE_DIR")}
+        os.environ["HOME"] = self.tmp.name
+        os.environ.pop("TEST_FORGE_DIR", None)
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def make_checkout(self):
+        d = Path(self.tmp.name) / "tf"
+        (d / doctor.TESTFORGE_CLI).parent.mkdir(parents=True)
+        (d / doctor.TESTFORGE_CLI).write_text("")
+        os.environ["TEST_FORGE_DIR"] = str(d)
+        return d
+
+    def test_missing_checkout_is_optional_and_never_blocks(self):
+        rows = doctor.check_testforge()
+        self.assertEqual([(n, s) for n, s, _ in rows], [("testforge", "not installed")])
+        self.assertIn("INSTALLATION.md", rows[0][2])
+        self.assertEqual(doctor.preflight(["git", "xcode", "plugins"], rows), [])
+
+    def test_checkout_found_by_env_var(self):
+        d = self.make_checkout()
+        rows = doctor.check_testforge()
+        self.assertEqual((rows[0][0], rows[0][1], rows[0][2]), ("testforge", "ok", str(d)))
+
+    def test_server_not_running_is_reported_not_blocking(self):
+        self.make_checkout()
+        original = doctor.TESTFORGE_PORT
+        doctor.TESTFORGE_PORT = 1  # nothing listens on port 1
+        try:
+            rows = {n: s for n, s, _ in doctor.check_testforge()}
+        finally:
+            doctor.TESTFORGE_PORT = original
+        self.assertEqual(rows["testforge server"], "not running")
+        self.assertNotIn("not running", doctor.BAD)
+
+
 if __name__ == "__main__":
     unittest.main()

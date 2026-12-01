@@ -1,12 +1,12 @@
 ---
 name: ios-orchestration-verify-ticket
-description: Gate between implementation and PR for a ticket on any iOS repo. App repos get lint, build, unit and UI tests, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. Reports real results, then arms the verified marker when every check passes. Does not open the PR or touch Jira. Use from ios-orchestration-ticket-to-pr, or when the user runs /ios-orchestration-verify-ticket.
-argument-hint: <TICKET-KEY>
+description: Gate between implementation and PR for a ticket on any iOS repo. App repos get lint, build, unit and UI tests, 90% coverage of the changed lines, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. Reports real results, then arms the verified marker when every check passes. Does not open the PR or touch Jira. Use from ios-orchestration-ticket-to-pr, or when the user runs /ios-orchestration-verify-ticket, or says "verify the fix", "verify this ticket", "validate my change" or "check the fix on the simulator".
+argument-hint: [TICKET-KEY]
 ---
 
 # verify-ticket
 
-Input: `$ARGUMENTS` (ticket key). Run in the ticket's worktree with the changes uncommitted. Scripts are in `<skill_dir>/../../scripts/` (`<skill_dir>` is the base directory shown when this skill loads). Needs the saved plan `~/.claude/ios-ticket-flow/plans/<KEY>-*.md` (from `ios-orchestration-enrich-plan`); if it is missing, run that skill first.
+Input: `$ARGUMENTS` (ticket key). No key given: take the one in the current branch name (`[A-Z]+-\d+`, from `git branch --show-current`); none there either: ask for it. Run in the ticket's worktree with the changes uncommitted. Scripts are in `<skill_dir>/../../scripts/` (`<skill_dir>` is the base directory shown when this skill loads). Needs the saved plan `~/.claude/ios-ticket-flow/plans/<KEY>-*.md` (from `ios-orchestration-enrich-plan`); if it is missing, run that skill first.
 
 Rules: report real results only. Never mark something passed that did not run. Show the shortest decisive error line for failures. Enter no credential except the shared `uatb` test account in "Login". Ask only for a blocker, in one message with the failure, the error line and the recommended fix. When this skill runs in a sub-agent (as `ios-orchestration-ticket-to-pr` does), it cannot ask: return `BLOCKER: <failure>, <error line>, <recommended fix>` (or the override question with the recommended answer) and stop; the caller asks and sends the answer back. This skill returns a result table and arms the gate. It never creates a PR and never posts to Jira.
 
@@ -32,10 +32,22 @@ Fail: fix with the team codegen skills (`swift-codegen`, `swiftui-code-gen`), re
 1. Unit tests: use `run-tests` for the suites in plan 5.2 when it covers them (it picks the simulator, falls back to Rosetta and reports coverage). Run `xcodebuild test-without-building ... -only-testing:<unitTarget>/<Suite>` yourself for anything `run-tests` cannot select.
 2. UI tests (app repos): only the XCUITest cases the plan names. No UI test covers the flow: record `no UI test covers this` (not a pass, not a blocker).
 3. Every plan 5.2 row ends as pass, fail or not run. Fail: fix and re-run, same 2-round limit.
+4. Coverage of the changed lines (app repos), at least 90%. It reads the result bundle of the `run-tests` run in item 1, `<app root>/build/test-coverage/result.xcresult` (the folder that holds the workspace). Run `python3 <scripts>/changed_coverage.py --xcresult <that bundle> --base origin/<base> --min 90`, where `<base>` is the base branch chosen for the ticket (in the plan; none there: `origin/develop`, and say so in the table). It counts only the production lines the change added, and skips test files and the files `run-tests -b` hides (views, routers, constants, DTOs, plain models).
+   - Exit 0 is a pass. When it prints `n/a`, record `n/a: no unit-testable changed lines`.
+   - Exit 1 is a fail: add tests for the uncovered lines it lists, re-run the tests and this check, same 2-round limit.
+   - Exit 2 is a failed check, never a pass: show its error line (a bundle older than the changed files means re-run the tests first). A unit run that went through plain `xcodebuild` has no bundle: record `not run: no coverage bundle`, which leaves the ticket not verified until `run-tests` re-runs those suites.
+   - Package repos: record `n/a: package repo`.
 
 ## 4. Click tests, design, wording (app repos, `app` mode only)
 An app repo plan with no section 5.3 is incomplete: run `ios-orchestration-enrich-plan <KEY>` first, so click tests are never skipped for lack of a plan.
-Needs `mcp__Claude_Code_iOS_Simulator__control`. Without it (CLI), record every plan 5.3 and 5.4 case as `needs manual run: no simulator tool in this client` and go to step 5.
+### 4a. TestForge first (app repos, optional)
+Run `ios-orchestration-testforge-verify <KEY> --udid <slot simulator udid>` first. It replays the recorded QA cases that cover the change with no Claude tokens and works in CLI mode too. Its result decides the rest of this step:
+- `PASS` or `FAIL` for a case: that is the result of the plan 5.3 row naming that case (its `Macro id`, or the case `verify` picked for the changed files). `FAIL` is a fail like any click failure: fix the code, re-run only the failed cases, same 2-round limit. Copy its proof screenshots into `~/.claude/ios-ticket-flow/evidence/<KEY>/`. Rows it passed are not driven again by hand.
+- `unavailable: <reason>`, `no case covers ...` or `needs recording: <case>`: TestForge covered nothing for that row. Run it with the simulator tool below. Never record `pass` for a row TestForge did not run.
+- Design and wording rows (5.4) and every plan 5.3 row without a case id still go through the simulator tool, because TestForge replays steps and does not compare against a Figma reference or the copy sheet.
+- Put the line `testforge: <verdict or unavailable reason>` in the result table.
+
+Needs `mcp__Claude_Code_iOS_Simulator__control` for every row still open after 4a. Without it (CLI), record those plan 5.3 and 5.4 cases as `needs manual run: no simulator tool in this client` and go to step 5.
 Call `attach` first with the slot's `device`, then `launch` the built `.app`, then take a screenshot.
 - Login screen shown: log in per "Login". A failure is a blocker.
 - Cannot switch environment, flag or locale: blocker. App crashes: relaunch once and retry the case; crashes again: blocker with the crash line.
@@ -56,7 +68,7 @@ For each plan 5.3 and 5.4 case:
 If the build in step 2 cannot run for this repo (no buildable scheme, a toolchain or dependency that cannot be resolved), do the checks that need no build: lint, a syntax parse of the changed files, a public-API diff of the change, and a grep for users of the changed API in `gdncomm/BlibliIOSApp`. Then ask the engineer once for a written override reason (`AskUserQuestion`). The gate stays closed until they give one. Record `build-unverified: <reason>` in the plan and in the result table, and list every check that did not run.
 
 ## 6. Decide
-Build the table: lint, build, unit, UI, click, design, wording, each pass / fail / not run / needs manual run / no UI test.
+Build the table: lint, build, unit, coverage, UI, click, design, wording, each pass / fail / not run / needs manual run / no UI test.
 - Any `fail`, or a check that did not run and is not `needs manual run`, `no UI test`, an accepted `build-unverified` or an accepted `tests-unverified`: not verified. Fix within the round limit or ask. Do not mark verified.
 - Otherwise: verified, no confirmation question. Run `python3 <scripts>/ticket_gate.py mark-verified <KEY>` inside the worktree (it records a hash of the changed files; commit is allowed only while they are unchanged).
 Return the table and the evidence paths to the caller.

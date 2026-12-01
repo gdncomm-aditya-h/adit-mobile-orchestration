@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Synced from agent-plugins#595: `verify-ticket` fails an app ticket when fewer than 90% of the production lines it changed are covered by unit tests. The new `scripts/changed_coverage.py` reads the `run-tests` result bundle, counts only added or changed lines, and skips test files and the files `run-tests -b` hides.
+- Synced from agent-plugins#595: new skill `testforge-verify` replays recorded QA cases for the change with TestForge, and `verify-ticket` runs it before the simulator click tests.
+- Synced from agent-plugins#595: `review-open-prs` approves when no blocking finding remains, also after a comment-only review of the same commit, and re-analyses a PR whose head moved during the run.
 - Synced from agent-plugins#595: in the desktop app `ticket-to-pr` renames the session to `<KEY> – <ticket summary>` after it reads the ticket.
 - Synced from agent-plugins#595: click tests are always planned for app repos, changed logic gets unit tests or a stated reason, and the Jira evidence comment attaches every screenshot that shows the change instead of at most eight.
 

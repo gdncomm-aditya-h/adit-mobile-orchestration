@@ -16,6 +16,7 @@ ios-orchestration-flow-doctor skill.
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -110,6 +111,33 @@ def check_config():
     cfg = flowconfig.load()
     rows = [("config", "ok", f"repo={cfg['defaultRepo']} prefix={cfg['branchPrefix'] or 'NOT SET'} jira={cfg['jiraProject']}")]
     return rows
+
+
+TESTFORGE_CLI = Path("server") / "scripts" / "test-forge.mjs"
+TESTFORGE_PORT = 4545
+
+
+def testforge_dir():
+    """The TestForge checkout (gdncomm/blibli-testforge): $TEST_FORGE_DIR, else the usual clone locations."""
+    home = Path.home()
+    for d in (os.environ.get("TEST_FORGE_DIR"), home / "Projects" / "Live" / "TestForge", home / "Projects" / "Tools" / "blibli-testforge"):
+        if d and (Path(d) / TESTFORGE_CLI).is_file():
+            return Path(d)
+    return None
+
+
+def check_testforge():
+    """Optional: TestForge replays recorded QA cases for ios-orchestration-testforge-verify. Never a blocker."""
+    d = testforge_dir()
+    if d is None:
+        return [("testforge", "not installed", "optional. Install: open Claude Code and follow INSTALLATION.md in gdncomm/blibli-testforge")]
+    try:
+        with socket.create_connection(("127.0.0.1", TESTFORGE_PORT), timeout=0.5):
+            up = True
+    except OSError:
+        up = False
+    return [("testforge", "ok", str(d)),
+            ("testforge server", "ok" if up else "not running", "" if up else f"fine: ios-orchestration-testforge-verify starts it (test-forge serve), no Mac app needed (port {TESTFORGE_PORT})")]
 
 
 def check_gate():
@@ -213,7 +241,7 @@ def main(argv):
         print(json.dumps({"checked": missing is not None, "missing": missing or []}, indent=2))
         return 0
     root = argv[1] if len(argv) > 1 else "."
-    for name, status, note in check_tools() + check_plugins() + check_config() + check_gate() + check_repo(root):
+    for name, status, note in check_tools() + check_plugins() + check_testforge() + check_config() + check_gate() + check_repo(root):
         print(f"{name:<24} {status:<14} {note}".rstrip())
     return 0
 

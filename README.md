@@ -11,7 +11,7 @@ This repo is a mirror of the `ios-orchestration-*` part of the `mobileapps-ios` 
 
 ## The flow in two pictures
 
-![Dependency graph of the sixteen ios-orchestration skills, the plugin skills they call, and the hooks that ship with them. In review as agent-plugins#595.](assets/dependency-graph.svg)
+![Dependency graph of the seventeen ios-orchestration skills, the plugin skills they call, and the hooks that ship with them. In review as agent-plugins#595.](assets/dependency-graph.svg)
 
 *Dependency graph of the flow. In review, not released yet.*
 
@@ -27,7 +27,8 @@ Start it with `/ios-orchestration-ticket-to-pr IOS-123`. It always asks which re
 |---|---|
 | `ticket-to-pr` | The whole flow: repo and version questions, plan mode (the session is renamed to `<KEY> – <ticket summary>` in the desktop app) with one approval, worktree, implement in a sub-agent with the codegen skills, audit, verify in a sub-agent, optional SDK test, draft PR, Jira evidence comment, release, then the PR watcher. |
 | `enrich-plan` | Adds DoD traceability, test cases, click tests, design and wording references and a reviewer pass to a draft plan, then saves it and arms the gate. App repos always get click tests, and changed logic gets unit tests or a stated reason why not. |
-| `verify-ticket` | App repos get lint, build, unit and UI tests, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. It arms the verified marker. |
+| `verify-ticket` | App repos get lint, build, unit and UI tests, 90% coverage of the changed lines, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. It arms the verified marker. |
+| `testforge-verify` | Replays the recorded QA cases that cover the change with TestForge on the slot simulator, with no Claude tokens. Works in the CLI too. `verify-ticket` runs it first. |
 | `audit-changes` | Runs an audit loop and then a review loop over the current changes and fixes the must-fix and should-fix findings. |
 | `sdk-inject-test` | Optional. Tests an SDK change inside the latest `develop` of `BlibliIOSApp`, either by injecting it and building with a warm slot or by printing the steps. It reports compile errors only. |
 | `plan-from-ticket` | Explores the code with a subagent and drafts a reviewed plan from a ticket: helicopter view, before and after, steps and risks. `ticket-to-pr` uses it as the drafting step in plan mode. It also runs on its own, and it never implements. |
@@ -178,7 +179,7 @@ The script clones `SRC_REPO` (default `gdncomm/agent-plugins`) at `SRC_BRANCH` (
 ## Layout
 
 ```text
-skills/ios-orchestration-*   the sixteen skills (mirrored)
+skills/ios-orchestration-*   the seventeen skills (mirrored)
 scripts/                     doctor, slots, gate, PR watcher and their tests (mirrored)
 hooks/hooks.json             the PreToolUse gate registration (mirrored)
 .claude-plugin/plugin.json   lets Claude Code load this repo as a plugin directory (not mirrored)
