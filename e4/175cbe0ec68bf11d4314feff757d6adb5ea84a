@@ -1,0 +1,19 @@
+skills/ios-orchestration-review-open-prs/SKILL.md
+  s_0f88a172ceb7ef::t_140a4132f8b7d1 33,84,97-98,106,124,202,204-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "e4175cbe0ec68bf11d4314feff757d6adb5ea84a",
+  "prompts": {},
+  "sessions": {
+    "s_0f88a172ceb7ef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb2a7b62-58e5-46cd-a23e-f0f27ee63239",
+        "model": "unknown"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
