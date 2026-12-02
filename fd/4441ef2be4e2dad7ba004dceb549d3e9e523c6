@@ -1,0 +1,43 @@
+docs/superpowers/plans/2026-12-02-trackers-in-ticket-to-pr.md
+  s_b2857d19b0a7eb::t_4e3a153d3fb971 78-79
+  s_b2857d19b0a7eb::t_eae1e9ec4a2f29 1-48,50-77,80-82
+  s_b2857d19b0a7eb::t_22d680d2b1cdd9 49
+assets/dependency-graph.svg
+  s_b2857d19b0a7eb::t_98b025d5f3c63b 108-110
+README.md
+  s_b2857d19b0a7eb::t_98b025d5f3c63b 29
+docs/superpowers/specs/2026-12-02-trackers-in-ticket-to-pr-design.md
+  s_b2857d19b0a7eb::t_8ab8b99eee1700 1-58
+skills/ios-orchestration-enrich-plan/SKILL.md
+  s_b2857d19b0a7eb::t_6c793edbeffc21 13,31-33,35,44,52
+  s_b2857d19b0a7eb::t_9aa8a92ffc4054 29-30,34,36,55
+tools/build_diagram.py
+  s_b2857d19b0a7eb::t_98b025d5f3c63b 25
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_b2857d19b0a7eb::t_6c793edbeffc21 11,34,56
+tools/build_flow_diagram.py
+  s_b2857d19b0a7eb::t_98b025d5f3c63b 92,94,98,116
+assets/ticket-to-pr-workflow.svg
+  s_b2857d19b0a7eb::t_98b025d5f3c63b 61,150,153-155,161-164,166-167,172-173
+  s_b2857d19b0a7eb::t_6c793edbeffc21 1,36,38-54,62-75,165,168-171,174-368
+docs/ticket-flow.md
+  s_b2857d19b0a7eb::t_98b025d5f3c63b 55,57,75
+skills/ios-orchestration-testforge-verify/SKILL.md
+  s_b2857d19b0a7eb::t_6c793edbeffc21 11,19,21-28,33,36,39-40,47,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "fd4441ef2be4e2dad7ba004dceb549d3e9e523c6",
+  "prompts": {},
+  "sessions": {
+    "s_b2857d19b0a7eb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9769b83d-8e9d-4a9c-acda-7955a9aed2ef",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
