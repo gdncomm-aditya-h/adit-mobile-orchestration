@@ -32,7 +32,7 @@ Start it with `/ios-orchestration-ticket-to-pr IOS-123`. It always asks which re
 | `audit-changes` | Runs an audit loop and then a review loop over the current changes and fixes the must-fix and should-fix findings. |
 | `sdk-inject-test` | Optional. Tests an SDK change inside the latest `develop` of `BlibliIOSApp`, either by injecting it and building with a warm slot or by printing the steps. It reports compile errors only. |
 | `plan-from-ticket` | Explores the code with a subagent and drafts a reviewed plan from a ticket: helicopter view, before and after, steps and risks. `ticket-to-pr` uses it as the drafting step in plan mode. It also runs on its own, and it never implements. |
-| `review-open-prs` | Reviews the open PRs of a repo one by one. It approves automatically when no blocking finding remains (otherwise it comments), and it skips your own PRs. |
+| `review-open-prs` | Reviews the open PRs of a repo one by one. It approves automatically when no blocking finding remains (otherwise it comments), and it skips your own PRs. It names the session `Review PR – <repo> – <date and time>`, and the final table shows each PR's author. |
 | `reply-pr-comments` | Triages unresolved review threads on a PR, fixes the real issues, replies and resolves. |
 | `rank-my-tickets` | Ranks your open tickets from easiest to hardest. Read-only. |
 | `ticket-status` | Shows the armed gates and the worktree slot table. Read-only. |

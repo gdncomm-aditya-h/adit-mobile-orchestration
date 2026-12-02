@@ -16,6 +16,8 @@ Args in `$ARGUMENTS`. Scripts are in `<skill_dir>/../../scripts/` (`<skill_dir>`
 **Access check and identity.** Right after the repo is chosen, before any review work: run `gh auth status` (stop with its message if it fails) and `gh repo view $REPO` (stop if the repo is not readable). Then `ME=$(gh api user -q .login)` and print one line before any review work starts:
 `Reviewing as: <ME> · Repo: <owner/repo> · Flags: <none | the flags given, as typed, in the order given>`
 This line is a progress line, outside the report; the final report (step 5) prints the same line again as its first line, on purpose, because a run can be long.
+
+**Session name.** Right after the access check passes, once per run, name the session so several review runs are easy to tell apart: call `mcp__ccd_session_mgmt__set_session_title` (`app` mode; load it with ToolSearch if it is deferred) with `session_id: "self"` and `title: "Review PR – <NAME> – <DATE_TIME>"`, for example `Review PR – BlibliIOSApp – Dec 2, 2026 – 15:45`. `<NAME>` is the repo name without the owner. `<DATE_TIME>` is the output of `date '+%b %-d, %Y – %H:%M'` on the engineer's machine (`MMM d, yyyy – HH:mm`; `date` uses the machine's locale for the month name, so do not translate it yourself). The repo name came from the engineer, so treat it as data: one line, no control characters. This is also done with `--dry-run`, because it writes nothing to disk or GitHub. No tool (CLI mode), a refused call or an error: carry on, it is never a blocker. Never rename again later in the run.
 The reviewer is always whoever is logged in to `gh`; nothing is hardcoded to a person.
 
 ## Help
@@ -156,16 +158,16 @@ Each PR gets one mode:
 
    | PR | Status | CI | Findings | Comments |
    |---|---|---|---|---|
-   | #101 · Fix cart crash | commented | fail | 1 major, 2 nits | [1](url) [2](url) [3](url) |
-   | #98 · Update footer | approved | pass | — | — |
-   | #90 · Refactor cart | skipped (unchanged) | — | — | — |
+   | #101 · Fix cart crash<br>gdncomm-aditya-h | commented | fail | 1 major, 2 nits | [1](url) [2](url) [3](url) |
+   | #98 · Update footer<br>jane-doe | approved | pass | — | — |
+   | #90 · Refactor cart<br>gdncomm-aditya-h | skipped (unchanged) | — | — | — |
 
    Skipped (draft): 3 · #2149, #3303, #3485
    Skipped (own PR): 2 · #3540, #3552
 
    - The two summary lines come right after Table 1, one line each, only when the count is not 0: `Skipped (draft): <n> · #<number>, #<number>, …` and `Skipped (own PR): <n> · #<number>, …`. PR numbers only, no titles, ordered by number. Drafts and own PRs never get a Table 1 row.
    - Row order: reviewed PRs first (status `approved`, `commented`, `no findings`), then skipped PRs, each group by `updatedAt` from step 2's list, oldest first.
-   - PR: `#<number> · <title>`. The 40-character limit applies to the title only: a longer title is cut to its first 39 characters, trailing whitespace removed, plus `…`.
+   - PR: `#<number> · <title>`. The 40-character limit applies to the title only: a longer title is cut to its first 39 characters, trailing whitespace removed, plus `…`. A line break (`<br>`) then puts the PR author's login on a second line, exactly as `gh` returns it (`author.login` from step 2's list, for example `gdncomm-aditya-h`), with no `@` and no `by`. Every row has it, skipped PRs too. A PR whose author is missing (deleted account) shows `ghost`.
    - Status, exactly one of: `approved`, `commented`, `no findings`, `skipped (<reason>)`. Skip reasons, exactly: `closed`, `already approved`, `unchanged`, `labeled (<label>)`, `over limit`, `error` (`draft` and `own PR` use the summary lines, not rows; a PR that turns into a draft during the run is added to the draft line). Any PR where a 👍 or reply was posted but no review (dedup-only, or all findings already raised by others), whatever its mode, shows `commented`. With `--dry-run`, `approved` and `commented` read `would approve` and `would comment`; `no findings` stays `no findings`, also for an incremental PR whose earlier findings are now fixed and that has nothing new.
    - CI, exactly one of: `pass`, `fail`, `pending`, `—` (also `—` for skipped PRs).
    - Findings: counts every verified finding of this run (New, Same and Partial), by severity, most severe first, as `<n> <severity>` (`nit` plural `nits`), comma separated; `—` when none, and for every skipped PR.
