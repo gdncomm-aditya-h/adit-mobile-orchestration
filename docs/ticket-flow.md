@@ -52,9 +52,9 @@ It also detects whether it runs in the desktop app or in the terminal. The termi
 
 ### 2. Plan mode
 
-Claude enters plan mode and does read-only work. It reads the ticket and, in the desktop app, renames the session to `<KEY> – <ticket summary>` (for example `IOS-47206 – Fix cart badge count`), so several runs are easy to tell apart. In the terminal there is no rename tool and this is skipped. It then compares two or three approaches and picks one. `plan-from-ticket` then explores the code with a subagent, asks only about gaps that block the plan, and writes the draft: decisions and assumptions, a helicopter view, before and after, steps, risks and leftovers. It never implements. `enrich-plan` then adds the rest: DoD traceability, test cases, click test cases, design and copy references, and a reviewer pass. App repos always get click test cases, each with the screenshots that prove the change. Changed logic gets unit tests, or one row saying why none is possible. The only write allowed here is the Jira move to Initial Review for a Bug.
+Claude enters plan mode and does read-only work. It reads the ticket and, in the desktop app, renames the session to `<KEY> – <ticket summary>` (for example `IOS-47206 – Fix cart badge count`), so several runs are easy to tell apart. In the terminal there is no rename tool and this is skipped. It then compares two or three approaches and picks one. `plan-from-ticket` then explores the code with a subagent, asks only about gaps that block the plan, and writes the draft: decisions and assumptions, a helicopter view, before and after, steps, risks and leftovers. It never implements. `enrich-plan` then adds the rest: DoD traceability, test cases, click test cases, design and copy references, and a reviewer pass. App repos always get click test cases, each with the screenshots that prove the change. App repos are also asked whether the ticket has analytics trackers. If it does, the developer gives the TRMS URLs, `enrich-plan` reads each tracker, checks the code for an existing tracker file, and adds a Trackers table that says per tracker whether to add to an existing file or create a new one. Changed logic gets unit tests, or one row saying why none is possible. The only write allowed here is the Jira move to Initial Review for a Bug.
 
-The planned stops are three one-click confirmations: the repo, the version and the plan approval. After you approve, the desktop app switches the session to auto mode. In the terminal you press Shift+Tab.
+The planned stops are three one-click confirmations: the repo, the version and the plan approval. In an app repo, plan mode also asks whether the ticket has trackers, before the approval. After you approve, the desktop app switches the session to auto mode. In the terminal you press Shift+Tab.
 
 ### 3. Ticket status
 
@@ -72,7 +72,7 @@ A package repo gets one plain worktree per ticket, with no simulator. If every s
 
 ### 5. Implement and audit
 
-A sub-agent implements from the one approved plan, so the edits stay out of the main session's context. It never commits, pushes or asks, and the main session checks its report with `git status` and `git diff --stat`. Swift edits go through `swift-codegen`, SwiftUI through `swiftui-code-gen`, new API calls through `add-api`, and tests through `tdd`. `audit-changes` then runs an audit loop and a review loop, fixes the must-fix and should-fix findings, and lists the nice-to-haves it left alone.
+A sub-agent implements from the one approved plan, so the edits stay out of the main session's context. It never commits, pushes or asks, and the main session checks its report with `git status` and `git diff --stat`. Swift edits go through `swift-codegen`, SwiftUI through `swiftui-code-gen`, new API calls through `add-api`, tests through `tdd`, and the trackers in the plan through `ios-analytics-tracker`, answered from the plan's Trackers table. `audit-changes` then runs an audit loop and a review loop, fixes the must-fix and should-fix findings, and lists the nice-to-haves it left alone.
 
 ### 6. Verify
 

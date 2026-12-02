@@ -26,7 +26,7 @@ Start it with `/ios-orchestration-ticket-to-pr IOS-123`. It always asks which re
 | Skill | What it does |
 |---|---|
 | `ticket-to-pr` | The whole flow: repo and version questions, plan mode (the session is renamed to `<KEY> – <ticket summary>` in the desktop app) with one approval, worktree, implement in a sub-agent with the codegen skills, audit, verify in a sub-agent, optional SDK test, draft PR, Jira evidence comment, release, then the PR watcher. |
-| `enrich-plan` | Adds DoD traceability, test cases, click tests, design and wording references and a reviewer pass to a draft plan, then saves it and arms the gate. App repos always get click tests, and changed logic gets unit tests or a stated reason why not. |
+| `enrich-plan` | Adds DoD traceability, test cases, click tests, design and wording references and a reviewer pass to a draft plan, then saves it and arms the gate. App repos always get click tests, and changed logic gets unit tests or a stated reason why not. App repos are also asked whether the ticket has analytics trackers. If it does, the TRMS trackers go into the plan with their target files. |
 | `verify-ticket` | App repos get lint, build, unit and UI tests, 90% coverage of the changed lines, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. It arms the verified marker. |
 | `testforge-verify` | Replays the recorded QA cases that cover the change with TestForge on the slot simulator, with no Claude tokens. Works in the CLI too. `verify-ticket` runs it first. |
 | `audit-changes` | Runs an audit loop and then a review loop over the current changes and fixes the must-fix and should-fix findings. |

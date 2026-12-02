@@ -22,7 +22,7 @@ ROWS = [
      ["mobileapps-foundation (required)", "superpowers, ponytail, ecc (optional)"],
      ["doctor.py --plugins", "claude plugin install, after a yes"]),
     (P + "enrich-plan", "DoD, test cases, reviewer pass", "claude",
-     ["mobileapps-foundation: localization, figma-mcp", "ecc: planner (reviewer pass)"],
+     ["mobileapps-foundation: localization, figma-mcp", "mobileapps-ios: ios-analytics-tracker", "ecc: planner (reviewer pass)"],
      ["ticket_gate.py mark-active", "Jira MCP, Figma MCP"]),
     (P + "audit-changes", "Audit loop, then review loop", "claude",
      ["ponytail: ponytail-audit, ponytail-review", "ecc: code-reviewer (fallback)"],

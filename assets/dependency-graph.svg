@@ -105,8 +105,9 @@
 <line x1="364" y1="497" x2="381" y2="497" class="arr" marker-end="url(#ah)"/>
 <line x1="706" y1="497" x2="719" y2="497" class="arr" marker-end="url(#ah)"/>
 <rect x="384" y="464" width="322" height="66" rx="8" class="card-t"/>
-<text x="398" y="493" class="s tt">mobileapps-foundation: localization, figma-mcp</text>
-<text x="398" y="508" class="s tt">ecc: planner (reviewer pass)</text>
+<text x="398" y="485" class="s tt">mobileapps-foundation: localization, figma-mcp</text>
+<text x="398" y="500" class="s tt">mobileapps-ios: ios-analytics-tracker</text>
+<text x="398" y="515" class="s tt">ecc: planner (reviewer pass)</text>
 <rect x="722" y="464" width="240" height="66" rx="8" class="card-g"/>
 <text x="736" y="493" class="s tg">ticket_gate.py mark-active</text>
 <text x="736" y="508" class="s tg">Jira MCP, Figma MCP</text>
