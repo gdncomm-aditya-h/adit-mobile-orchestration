@@ -68,7 +68,7 @@ The slots are named `slot-a` to `slot-d` and live on after release, with their D
 
 A package repo gets one plain worktree per ticket, with no simulator. If every slot is busy, Claude stops and shows you which tickets hold them.
 
-`enrich-plan` then saves the approved plan and turns the gate on for this ticket.
+`enrich-plan` then saves the approved plan and turns the gate on for this ticket. In an app repo, Claude then runs the unit tests of the modules the plan names, on the unchanged code, and saves their coverage and test results as the baseline for `verify-ticket`. If that run fails, the ticket has no baseline and the run goes on.
 
 ### 5. Implement and audit
 
@@ -78,7 +78,7 @@ A sub-agent implements from the one approved plan, so the edits stay out of the 
 
 `verify-ticket` runs in a sub-agent that returns only the result table and the evidence paths. It re-checks the Swift packages before the first build and runs the checks that fit the repo profile. Where it would ask you something, it returns a `BLOCKER:` line and the main session asks.
 
-- An app repo gets lint, build, the unit suites named in the plan, the UI tests named in the plan, click tests in the slot's simulator, a design comparison and a wording check against the copy sheet. The design comparison is advisory and cannot fail the gate alone.
+- An app repo gets lint that reports only the violations the change added, build, the unit suites named in the plan, the unit tests of every module the diff touches (no test that passed before may fail, and a module's coverage may not fall more than 0.1 points below the baseline taken before the code was written), the UI tests named in the plan, click tests in the slot's simulator, a design comparison and a wording check against the copy sheet. The design comparison is advisory and cannot fail the gate alone.
 - A package repo gets a build and test on the package scheme, then lint.
 - The test target must compile. A target that does not compile is a failed check, never a skipped one. After two fix rounds the gate waits for your written override reason, and the PR carries the label `tests-unverified` and the reason.
 - Before any credential is typed, Claude reads the environment name from the app screen, says it, and keeps the screenshot. If it is not `uatb` it switches it. If it cannot switch or find the indicator, it asks you once.
@@ -117,7 +117,7 @@ Claude stops and asks you when any of these happen:
 - a secrets file is staged
 - the gate hook denies a call and running the missing step does not fix it
 
-Things that are recorded and do not stop the run: a test state that needs a manual run, "no UI test covers this", a difference between design and copy sheet (the sheet wins), a Jira move that is not possible, and a scope change after the plan was enriched.
+Things that are recorded and do not stop the run: a test state that needs a manual run, "no UI test covers this", a difference between design and copy sheet (the sheet wins), a Jira move that is not possible, a module with no baseline (the baseline run failed, or the diff reached a module the plan did not name), a test that failed before the change too, a test that failed once and passed on a re-run (listed as flaky), and a scope change after the plan was enriched.
 
 ## What the gate hook allows
 
@@ -137,6 +137,12 @@ While a ticket is armed the hook watches `Bash` and the GitHub PR tools.
 | any push or PR from a branch named `inject/*` | denied | denied |
 
 The hook only acts on a branch whose name contains an armed ticket key, and an armed ticket expires after seven days. On any other branch it does nothing, and if it hits an unexpected error it allows the call.
+
+## Quality checks and public practice
+
+The lint, regression and coverage checks follow common iOS practice. Lint reports only violations the change added, the same idea as a SwiftLint baseline. SwiftLint's own `--baseline` is not used because it keys on absolute paths, so `lint_new.py` compares the violations of the old and new file content instead. Coverage is checked on the lines the change added (at least 90%) and on each touched module against a baseline.
+
+No public skill was installed. Several public collections cover SwiftLint and Swift Testing, but none that we found enforces a coverage gate, and a third-party skill is code we would have to review before every update. They are read for ideas only.
 
 ## Known gaps from the first real run
 

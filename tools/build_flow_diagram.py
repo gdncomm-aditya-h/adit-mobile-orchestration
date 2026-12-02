@@ -121,7 +121,7 @@ ITEMS = [
          note="Blocker or major findings after round 2 stop and ask."),
     dict(id="verify", kind="branch", title="Verify the ticket in a sub-agent", stop=True, gate="auto",
          sub="A sub-agent runs it and returns the result table. Packages are re-checked first. Never marks a check passed that did not run. Stops after 2 failed fix rounds.",
-         chips=[("own", P + "verify-ticket"), ("ag", "sub-agent: general-purpose"), ("team", "mobileapps-ios:run-tests"), ("tool", "ticket_slots.py packages"), ("tool", "xcodebuild, swiftlint"), ("hookok", "ticket_gate.py mark-verified")],
+         chips=[("own", P + "verify-ticket"), ("ag", "sub-agent: general-purpose"), ("team", "mobileapps-ios:run-tests"), ("tool", "ticket_slots.py packages"), ("tool", "module_gate.py, lint_new.py"), ("tool", "xcodebuild, swiftlint"), ("hookok", "ticket_gate.py mark-verified")],
          boxes=[("App repo", ["lint, build-for-testing, unit tests,", "UI tests named in the plan,", "click, design, wording (app client)."], "opt"),
                 ("Package repo", ["xcodebuild build and test,", "then lint, then audit.", "No login, no click tests."], "opt"),
                 ("Nothing buildable", ["Lint, parse, API diff,", "grep consumers. Gate waits", "for an override reason."], "optb"),

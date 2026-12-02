@@ -29,7 +29,7 @@ ROWS = [
      ["git"]),
     (P + "verify-ticket", "Results only, gate before PR", "claude",
      ["mobileapps-ios: run-tests"],
-     ["ticket_gate.py mark-verified", "ticket_slots.py packages (auto)", "xcodebuild, swiftlint, iOS Simulator MCP"]),
+     ["ticket_gate.py mark-verified", "module_gate.py, lint_new.py", "ticket_slots.py packages (auto)", "xcodebuild, swiftlint, iOS Simulator MCP"]),
     (P + "testforge-verify", "Replay recorded QA cases, no tokens", "claude",
      [], ["TestForge server (blibli-testforge)", "xcodebuild, iOS Simulator"]),
     (P + "sdk-inject-test", "Optional SDK test in the app", "claude",

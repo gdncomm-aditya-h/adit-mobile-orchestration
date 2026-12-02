@@ -1,6 +1,6 @@
 ---
 name: ios-orchestration-verify-ticket
-description: Gate between implementation and PR for a ticket on any iOS repo. App repos get lint, build, unit and UI tests, 90% coverage of the changed lines, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. Reports real results, then arms the verified marker when every check passes. Does not open the PR or touch Jira. Use from ios-orchestration-ticket-to-pr, or when the user runs /ios-orchestration-verify-ticket, or says "verify the fix", "verify this ticket", "validate my change" or "check the fix on the simulator".
+description: Gate between implementation and PR for a ticket on any iOS repo. App repos get lint (new violations only), build, unit and UI tests, a regression and coverage check of every touched module against a baseline, 90% coverage of the changed lines, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. Reports real results, then arms the verified marker when every check passes. Does not open the PR or touch Jira. Use from ios-orchestration-ticket-to-pr, or when the user runs /ios-orchestration-verify-ticket, or says "verify the fix", "verify this ticket", "validate my change" or "check the fix on the simulator".
 argument-hint: [TICKET-KEY]
 ---
 
@@ -23,7 +23,7 @@ Run `python3 <scripts>/doctor.py --preflight --need git,xcode`. Silent means rea
 5. Builds are slow: run `xcodebuild` in the background (`run_in_background`) and write the log to a file. Do not poll; read the log when notified.
 
 ## 2. Static and build checks
-1. SwiftLint on the changed Swift files, using the repo's own config and the profile's `swiftlint` path when present. No config means skip and record `not run: no swiftlint config`.
+1. SwiftLint on the changed and new Swift files, new violations only: `python3 <scripts>/lint_new.py --base origin/<base> --swiftlint <profile swiftlint> --config <the repo's .swiftlint.yml, the app folder first>`, with `<base>` as in section 3 item 4. Violations that were already in a changed file are not reported. Exit 0 is a pass, exit 1 lists the new violations (a fail), exit 2 is an error: show its line. No config means skip and record `not run: no swiftlint config`.
 2. Build: `xcodebuild build-for-testing` (app) or `build` (package).
 Fail: fix with the team codegen skills (`swift-codegen`, `swiftui-code-gen`), re-run. After 2 failed fix rounds, ask (blocker).
 **The test target must compile.** `build-for-testing` failing, or unit tests that cannot compile or launch, is a `fail`, never `not run` and never a reason to carry on to the click tests. After the 2 fix rounds the only way forward is a written override reason from the engineer (`AskUserQuestion`, same as section 5). Record `tests-unverified: <reason>` in the plan and the result table, list every test that did not run, and the draft PR gets the label `tests-unverified` and the reason in its body. The gate stays closed until they answer.
@@ -37,6 +37,10 @@ Fail: fix with the team codegen skills (`swift-codegen`, `swiftui-code-gen`), re
    - Exit 1 is a fail: add tests for the uncovered lines it lists, re-run the tests and this check, same 2-round limit.
    - Exit 2 is a failed check, never a pass: show its error line (a bundle older than the changed files means re-run the tests first). A unit run that went through plain `xcodebuild` has no bundle: record `not run: no coverage bundle`, which leaves the ticket not verified until `run-tests` re-runs those suites.
    - Package repos: record `n/a: package repo`.
+5. Regression and module coverage (app repos). The baseline is `~/.claude/ios-ticket-flow/baselines/<KEY>.json`, taken before the code was written. Module coverage depends on which suites ran, so the run must cover the baseline's modules as well as the touched ones: `python3 <scripts>/module_gate.py modules --base origin/<base> --with ~/.claude/ios-ticket-flow/baselines/<KEY>.json` prints that union. An empty list means no production module was touched: record `regression: n/a, no module touched` and `module coverage: n/a, no module touched`. Otherwise run their unit tests with `run-tests`, one `-f <module>` per module, dropping a module the run reports as `No test suites found for folder <module>` (note it as `no tests: <module>`). Reuse the bundle of item 1 only when it ran exactly this list. Then `python3 <scripts>/module_gate.py snapshot --xcresult <that bundle> --modules <the modules that ran> --out ~/.claude/ios-ticket-flow/baselines/<KEY>-after.json` and `python3 <scripts>/module_gate.py compare --before ~/.claude/ios-ticket-flow/baselines/<KEY>.json --after ~/.claude/ios-ticket-flow/baselines/<KEY>-after.json`.
+   - Exit 0 is a pass. Modules it lists as `no baseline` are noted and do not fail. Tests that failed before the change too are noted as pre-existing, and failing tests it lists as unknown (a module has no baseline) are noted.
+   - Exit 1: first re-run each new failure alone with the same `xcodebuild test-without-building` arguments as item 1 plus `-only-testing:<id>`, the id exactly as `compare` printed it. One that passes is flaky: pass its ids to `compare --flaky <id,id>` and compare again. A failure that stays, and every coverage drop (more than 0.1 points), is a fail: fix the code or add tests, re-run, same 2-round limit.
+   - Exit 2 is a failed check, never a pass: show its error line (for example the after run did not cover the baseline's modules, or a module has no executable lines). No baseline file: record `regression: see item 1` and `module coverage: n/a, no baseline (<reason>)`. Package repos: `n/a: package repo`.
 
 ## 4. Click tests, design, wording (app repos, `app` mode only)
 An app repo plan with no section 5.3 is incomplete: run `ios-orchestration-enrich-plan <KEY>` first, so click tests are never skipped for lack of a plan.
@@ -68,7 +72,7 @@ For each plan 5.3 and 5.4 case:
 If the build in step 2 cannot run for this repo (no buildable scheme, a toolchain or dependency that cannot be resolved), do the checks that need no build: lint, a syntax parse of the changed files, a public-API diff of the change, and a grep for users of the changed API in `gdncomm/BlibliIOSApp`. Then ask the engineer once for a written override reason (`AskUserQuestion`). The gate stays closed until they give one. Record `build-unverified: <reason>` in the plan and in the result table, and list every check that did not run.
 
 ## 6. Decide
-Build the table: lint, build, unit, coverage, UI, click, design, wording, each pass / fail / not run / needs manual run / no UI test.
-- Any `fail`, or a check that did not run and is not `needs manual run`, `no UI test`, an accepted `build-unverified` or an accepted `tests-unverified`: not verified. Fix within the round limit or ask. Do not mark verified.
+Build the table: lint, build, unit, regression, module coverage, coverage, UI, click, design, wording, each pass / fail / not run / needs manual run / no UI test.
+- Any `fail`, or a check that did not run and is not `needs manual run`, `no UI test`, an `n/a`, an accepted `build-unverified` or an accepted `tests-unverified`: not verified. Fix within the round limit or ask. Do not mark verified.
 - Otherwise: verified, no confirmation question. Run `python3 <scripts>/ticket_gate.py mark-verified <KEY>` inside the worktree (it records a hash of the changed files; commit is allowed only while they are unchanged).
 Return the table and the evidence paths to the caller.

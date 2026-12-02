@@ -133,9 +133,10 @@
 <rect x="384" y="628" width="322" height="66" rx="8" class="card-t"/>
 <text x="398" y="664" class="s tt">mobileapps-ios: run-tests</text>
 <rect x="722" y="628" width="240" height="66" rx="8" class="card-g"/>
-<text x="736" y="649" class="s tg">ticket_gate.py mark-verified</text>
-<text x="736" y="664" class="s tg">ticket_slots.py packages (auto)</text>
-<text x="736" y="679" class="s tg">xcodebuild, swiftlint, iOS Simulator MCP</text>
+<text x="736" y="642" class="s tg">ticket_gate.py mark-verified</text>
+<text x="736" y="657" class="s tg">module_gate.py, lint_new.py</text>
+<text x="736" y="672" class="s tg">ticket_slots.py packages (auto)</text>
+<text x="736" y="687" class="s tg">xcodebuild, swiftlint, iOS Simulator MCP</text>
 <rect x="64" y="710" width="300" height="66" rx="8" class="card-p"/>
 <text x="78" y="733" class="h tp">ios-orchestration-testforge-verify</text>
 <text x="78" y="751" class="s tp">Replay recorded QA cases, no tokens</text>

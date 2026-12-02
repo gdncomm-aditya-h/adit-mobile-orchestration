@@ -249,8 +249,9 @@ svg text{font-family:var(--sans)}
 <g class="chip ag"><rect x="490" y="2127" width="196" height="22" rx="11"/><text x="588.0" y="2142" text-anchor="middle">sub-agent: general-purpose</text></g>
 <g class="chip team"><rect x="694" y="2127" width="182" height="22" rx="11"/><text x="785.0" y="2142" text-anchor="middle">mobileapps-ios:run-tests</text></g>
 <g class="chip tool"><rect x="490" y="2155" width="182" height="22" rx="11"/><text x="581.0" y="2170" text-anchor="middle">ticket_slots.py packages</text></g>
-<g class="chip tool"><rect x="680" y="2155" width="162" height="22" rx="11"/><text x="761.0" y="2170" text-anchor="middle">xcodebuild, swiftlint</text></g>
-<g class="chip hookok"><rect x="490" y="2183" width="209" height="22" rx="11"/><text x="594.5" y="2198" text-anchor="middle">ticket_gate.py mark-verified</text></g>
+<g class="chip tool"><rect x="680" y="2155" width="202" height="22" rx="11"/><text x="781.0" y="2170" text-anchor="middle">module_gate.py, lint_new.py</text></g>
+<g class="chip tool"><rect x="490" y="2183" width="162" height="22" rx="11"/><text x="571.0" y="2198" text-anchor="middle">xcodebuild, swiftlint</text></g>
+<g class="chip hookok"><rect x="660" y="2183" width="209" height="22" rx="11"/><text x="764.5" y="2198" text-anchor="middle">ticket_gate.py mark-verified</text></g>
 <line x1="275" y1="2211" x2="275" y2="2225" class="ln"/>
 <line x1="205" y1="2225" x2="823" y2="2225" class="ln"/>
 <line x1="205" y1="2225" x2="205" y2="2237" class="ln" marker-end="url(#ar)"/>
