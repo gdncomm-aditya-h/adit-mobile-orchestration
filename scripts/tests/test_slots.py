@@ -36,6 +36,11 @@ class PureTest(unittest.TestCase):
         with self.assertRaises(ticket_slots.Fail):
             ticket_slots.pick_runtime_and_device([], types)
 
+    def test_simulator_name_includes_the_repo_except_for_blibli_ios_app(self):
+        self.assertEqual(ticket_slots.sim_name("gdncomm/BlibliIOSApp", "a"), "slot-a")
+        self.assertEqual(ticket_slots.sim_name("gdncomm/SellerApp", "a"), "SellerApp-slot-a")
+        self.assertNotEqual(ticket_slots.sim_name("o/AppOne", "a"), ticket_slots.sim_name("o/AppTwo", "a"))
+
     def test_classify_and_ticket_from_branch(self):
         self.assertEqual(slot_health.classify(True, {"since": 0}, 100 * 3600), "STALE")
         self.assertEqual(slot_health.classify(True, {"since": 100 * 3600}, 101 * 3600), "busy")

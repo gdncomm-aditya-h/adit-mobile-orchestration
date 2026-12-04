@@ -54,12 +54,25 @@ def _key(v):
     return (v["file"], v["rule"], re.sub(r"\d+", "N", v["reason"] or ""))
 
 
+def _resolve_binary(swiftlint, cfg):
+    """A path with a slash is made absolute: against the caller's cwd, else the config's folder (a profile path such
+    as ../tools/swiftlint/swiftlint is relative to the app folder). _lint runs it from other folders."""
+    if "/" not in swiftlint or os.path.isabs(swiftlint):
+        return swiftlint
+    for base in (os.getcwd(), os.path.dirname(cfg)):
+        cand = os.path.abspath(os.path.join(base, swiftlint))
+        if os.path.isfile(cand):
+            return cand
+    raise RuntimeError(f"SwiftLint binary not found: {swiftlint}")
+
+
 def new_violations(repo, base, swiftlint, config, files=None):
     """[{"file", "line", "rule", "reason"}] the change added. `files` defaults to the changed Swift files."""
     root = os.path.realpath(cc.run(["git", "rev-parse", "--show-toplevel"], repo).strip())
     cfg = config if os.path.isabs(config) else os.path.join(root, config)
     if not os.path.isfile(cfg):
         raise RuntimeError(f"no SwiftLint config at {config}")
+    swiftlint = _resolve_binary(swiftlint, cfg)
     if files is None:
         files = sorted(cc.changed_lines(repo, base)[1])
     files = [f for f in files if f.endswith(".swift") and os.path.isfile(os.path.join(root, f))

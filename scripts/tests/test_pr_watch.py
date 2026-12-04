@@ -16,6 +16,7 @@ case "$1 $2" in
   "pr view") [ -f "$d/fail" ] && exit 1; cat "$d/view.json" ;;
   "api graphql") cat "$d/threads.json" ;;
   "repo view") echo o/r ;;
+  "api user") echo me ;;
 esac
 """
 
@@ -25,9 +26,10 @@ def view(state="OPEN", draft=False, mergeable="MERGEABLE", merge_state="CLEAN", 
             "statusCheckRollup": list(checks)}
 
 
-def threads(*resolved):
+def threads(*resolved, last="reviewer"):
     return {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
-        {"isResolved": r, "isOutdated": False} for r in resolved]}}}}}
+        {"isResolved": r, "isOutdated": False, "comments": {"nodes": [{"author": {"login": last}}]}}
+        for r in resolved]}}}}}
 
 
 @unittest.skipUnless(shutil.which("jq"), "jq is required by pr_watch.sh")
@@ -78,6 +80,11 @@ class PrWatchTest(unittest.TestCase):
     def test_unresolved_threads_only(self):
         self.assertEqual(self.event(view(), threads(True, False, False)), "comments")
         self.assertEqual(self.event(view(), threads(True, True)), "timeout")
+
+    def test_a_thread_whose_last_comment_is_yours_does_not_wake_the_agent(self):
+        # reply-pr-comments leaves pushback threads open; the restarted watcher must not fire on them again.
+        self.assertEqual(self.event(view(), threads(False, last="me")), "timeout")
+        self.assertEqual(self.event(view(), threads(False, last="reviewer")), "comments")
 
     def test_ready_fires_only_after_it_was_draft(self):
         # A single poll sees one state, so a PR that is already ready was never a draft: no `ready` event.

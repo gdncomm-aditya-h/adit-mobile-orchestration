@@ -136,8 +136,14 @@ def pick_runtime_and_device(runtimes, devicetypes):
     return ios[-1]["identifier"], chosen["identifier"]
 
 
-def simulator(slot):
-    name = f"slot-{slot}"
+def sim_name(repo, slot):
+    """Simulator name for a slot. BlibliIOSApp keeps `slot-<letter>` (its simulators already exist); other repos
+    get the repo in the name so two repos with the same slot letter never share a device."""
+    return f"slot-{slot}" if repo == "gdncomm/BlibliIOSApp" else f"{repo.split('/')[-1]}-slot-{slot}"
+
+
+def simulator(repo, slot):
+    name = sim_name(repo, slot)
     devs = json.loads(run("xcrun", "simctl", "list", "devices", "-j"))["devices"]
     for group in devs.values():
         for d in group:
@@ -218,7 +224,7 @@ def setup_app(root, wt, st, slot, args, profile):
         if not (d / "WorkspaceSettings.xcsettings").exists():
             d.mkdir(parents=True, exist_ok=True)
             (d / "WorkspaceSettings.xcsettings").write_text(SETTINGS)
-    sim = None if os.environ.get("TICKET_SLOTS_NO_SIM") else simulator(slot)
+    sim = None if os.environ.get("TICKET_SLOTS_NO_SIM") else simulator(args.repo or repo_slug(root), slot)
     return {"kind": "app", "slot": slot, "worktree": str(wt), "branch": branch, "reused": reused,
             "packages": packages(wt, st, slot, profile), "simulator": sim}
 

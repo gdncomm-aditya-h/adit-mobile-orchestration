@@ -33,8 +33,10 @@ FILTER_NAMES = {"NON_BUSINESS_NAMES", "NON_BUSINESS_DIRS", "NON_BUSINESS_RX", "V
 
 
 def is_test_file(rel):
-    in_test_dir = any(part.endswith(("Tests", "UITests")) for part in rel.split("/")[:-1])
-    return in_test_dir or "SwiftTesting" in rel or rel.endswith(("Tests.swift", "Test.swift"))
+    """A test file lives in a test folder, or is named `...Tests.swift`. A name ending in singular `Test`
+    (`ABTest.swift`, `SpeedTest.swift`) is business code unless a test folder holds it."""
+    return rel.endswith("Tests.swift") or any(part.endswith(("Tests", "UITests", "XCUITest")) or "SwiftTesting" in part
+                                              for part in rel.split("/")[:-1])
 
 
 def parse_diff(text):

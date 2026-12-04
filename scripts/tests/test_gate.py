@@ -48,6 +48,29 @@ class GateTest(unittest.TestCase):
         (self.repo / "a.txt").write_text("two\n")
         self.assertEqual(self.bash("git commit -m x"), "deny")
 
+    def test_verified_work_can_be_committed_in_several_steps(self):
+        (self.repo / "b.txt").write_text("one\n")
+        self.cli("mark-active", "IOS-1")
+        self.cli("mark-verified", "IOS-1")
+        git(self.repo, "add", "a.txt", e=env(self.home))
+        git(self.repo, "commit", "-q", "-m", "first", "--", "a.txt", e=env(self.home))
+        self.assertEqual(self.bash("git commit -am rest"), "allow")  # only b.txt is left, and it is as verified
+        (self.repo / "b.txt").write_text("changed\n")
+        self.assertEqual(self.bash("git commit -am rest"), "deny")
+        (self.repo / "b.txt").write_text("one\n")
+        (self.repo / "c.txt").write_text("added after verification\n")
+        self.assertEqual(self.bash("git commit -am rest"), "deny")
+
+    def test_draft_flag_must_belong_to_the_create_command(self):
+        self.cli("mark-active", "IOS-1")
+        self.cli("mark-verified", "IOS-1")
+        for cmd in ("git branch -d old && gh pr create --title t", 'gh pr create --body "use --draft"',
+                    "gh pr create --title t\ngit branch -d x", "gh pr create --draft && gh pr create --title t"):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+        for cmd in ("gh pr create --draft --title t", "gh pr create -d --title t",
+                    "git branch -d x && gh pr create --draft --title t"):
+            self.assertEqual(self.bash(cmd), "allow", cmd)
+
     def test_push_and_pr_need_verified(self):
         self.cli("mark-active", "IOS-1")
         self.assertEqual(self.bash("git push origin HEAD"), "deny")
@@ -147,6 +170,33 @@ class GateTest(unittest.TestCase):
         self.cli("mark-verified", "IOS-1")
         self.assertEqual(self.hook("mcp__github__create_pull_request", {"draft": False}), "deny")
         self.assertEqual(self.hook("mcp__github__create_pull_request", {"draft": True}), "allow")
+
+    def test_github_tools_are_gated_by_head_and_by_any_server_name(self):
+        self.cli("mark-active", "IOS-1")
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(self.repo, "checkout", "-q", "-b", "develop-x", e=env(self.home))  # session branch names no ticket
+        armed = {"head": "me/bugfix/IOS-1", "draft": False}
+        self.assertEqual(self.hook("mcp__github__create_pull_request", armed), "deny")
+        self.assertEqual(self.hook("mcp__plugin_mobileapps-foundation_github__create_pull_request", armed), "deny")
+        self.assertEqual(self.hook("mcp__plugin_x_github__merge_pull_request", {}, cwd=self.repo), "allow")  # no ticket in scope
+        self.assertEqual(self.hook("mcp__github__create_pull_request", armed, cwd=other), "deny")  # outside any repo
+        self.assertEqual(self.hook("mcp__github__create_pull_request", {"head": "me/bugfix/IOS-2", "draft": False}), "allow")
+        git(self.repo, "checkout", "-q", "adit/improvement/IOS-1", e=env(self.home))
+        self.assertEqual(self.hook("mcp__other__merge_pull_request", {}), "deny")
+        self.assertEqual(self.hook("mcp__other__update_pull_request", {"draft": False}), "deny")
+        self.assertEqual(self.hook("mcp__other__update_pull_request", {"title": "t"}), "allow")
+
+    def test_gated_command_naming_two_folders_is_denied_while_armed(self):
+        self.cli("mark-active", "IOS-1")
+        self.cli("mark-verified", "IOS-1")
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main", e=env(self.home))
+        self.assertEqual(self.bash(f"cd {self.repo} && git commit -m x && cd {other}"), "deny")
+        self.assertEqual(self.bash(f"git -C {self.repo} push && git -C {other} status"), "deny")
+        self.assertEqual(self.bash(f"cd {self.repo} && git commit -m x"), "allow")
+        self.assertEqual(self.bash(f"cd {other} && git status && cd {self.repo}"), "allow")  # not a gated command
 
     def test_inject_branch_never_pushed(self):
         git(self.repo, "checkout", "-q", "-b", "inject/Blibli-Assets-IOS-1", e=env(self.home))

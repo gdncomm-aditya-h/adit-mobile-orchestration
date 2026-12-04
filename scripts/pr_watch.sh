@@ -4,7 +4,7 @@
 #   pr_watch.sh <pr-number|pr-url> [--repo owner/repo] [--interval 60] [--timeout 28800]
 #
 # Prints ONE JSON line and exits when the first of these happens (checked in this order):
-#   merged | closed | dirty (merge conflicts) | ci_fail | comments (unresolved review threads) | ready (draft -> ready) | timeout | error
+#   merged | closed | dirty (merge conflicts) | ci_fail | comments (unresolved review threads whose last comment is not yours) | ready (draft -> ready) | timeout | error
 #   {"event":"ci_fail","pr":3512,"repo":"o/r","detail":"build, lint"}
 # Exit 0 for every event except `error` (1). Needs gh (logged in) and jq. Read-only: it never writes to the PR.
 # No `set -u`: macOS bash 3.2 rejects an empty array under it.
@@ -33,6 +33,8 @@ OWNER="${REPO%%/*}" NAME="${REPO##*/}"
 
 emit() { jq -nc --arg e "$1" --argjson pr "$PR" --arg repo "$REPO" --arg d "${2:-}" '{event:$e,pr:$pr,repo:$repo,detail:$d}'; }
 
+# A thread you answered (the last comment is yours) waits on the reviewer, so it must not wake the agent again.
+ME="$(gh api user -q .login 2>/dev/null)"
 start=$(date +%s) errors=0 was_draft=""
 while :; do
   if v=$(gh pr view "$PR" "${REPO_ARGS[@]}" --json state,isDraft,mergeable,mergeStateStatus,statusCheckRollup 2>/dev/null); then
@@ -46,10 +48,10 @@ while :; do
     fi
     failed=$(jq -r '[.statusCheckRollup[]? | select((.conclusion // .state // "") | test("^(FAILURE|TIMED_OUT|CANCELLED|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)$")) | (.name // .context)] | unique | join(", ")' <<<"$v")
     [ -n "$failed" ] && { emit ci_fail "$failed"; exit 0; }
-    q='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){reviewThreads(first:100){nodes{isResolved isOutdated}}}}}'
+    q='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){reviewThreads(first:100){nodes{isResolved isOutdated comments(last:1){nodes{author{login}}}}}}}}'
     if t=$(gh api graphql -f query="$q" -F o="$OWNER" -F n="$NAME" -F p="$PR" 2>/dev/null); then
-      open=$(jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not)] | length' <<<"$t")
-      [ "${open:-0}" -gt 0 ] && { emit comments "$open unresolved review thread(s)"; exit 0; }
+      open=$(jq --arg me "$ME" '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not) | select((.comments.nodes[0].author.login // "") != $me)] | length' <<<"$t")
+      [ "${open:-0}" -gt 0 ] && { emit comments "$open unresolved review thread(s) waiting on you"; exit 0; }
     fi
     [ "$was_draft" = true ] && [ "$draft" = false ] && { emit ready "marked ready for review"; exit 0; }
   else

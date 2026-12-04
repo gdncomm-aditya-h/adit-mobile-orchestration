@@ -84,6 +84,24 @@ class LintNewTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.check()
 
+    def test_a_relative_swiftlint_path_is_found_from_the_caller_cwd_and_from_the_config_folder(self):
+        (self.repo / "App/Old.swift").write_text("let a = 1 // BAD old\nlet c = 3 // BAD new\n")
+        tools = self.repo / "tools"
+        tools.mkdir()
+        shutil.copy(self.stub, tools / "swiftlint")
+        (tools / "swiftlint").chmod(0o755)
+        old_cwd = os.getcwd()
+        try:
+            for cwd, rel in ((self.repo, "tools/swiftlint"), (self.repo / "App", "../tools/swiftlint"),
+                             (self.repo.parent, "../tools/swiftlint")):  # last one: only the config folder (App) finds it
+                os.chdir(cwd)
+                got = ln.new_violations(str(self.repo), "develop", rel, "App/.swiftlint.yml")
+                self.assertEqual([v["reason"] for v in got], ["let c = 3 // BAD new"], rel)
+        finally:
+            os.chdir(old_cwd)
+        with self.assertRaises(RuntimeError):
+            ln.new_violations(str(self.repo), "develop", "../nope/swiftlint", "App/.swiftlint.yml")
+
     def test_a_missing_config_is_an_error(self):
         (self.repo / "App/Old.swift").write_text("let a = 1\n")
         with self.assertRaises(RuntimeError):

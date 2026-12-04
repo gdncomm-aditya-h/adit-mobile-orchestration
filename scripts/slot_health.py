@@ -114,11 +114,11 @@ def simulators():
     return {d["name"]: d for g in groups for d in g if d.get("isAvailable")}
 
 
-def row(pool, st, s, sims, now, profile):
+def row(pool, st, s, sims, now, profile, repo):
     wt = pool / f"slot-{s}"
     claim = read_claim(st, s)
     status = classify((st / f"{s}.lock").exists(), claim, now)
-    sim = sims.get(f"slot-{s}")
+    sim = sims.get(ticket_slots.sim_name(repo, s))
     sim_txt = f"{sim['udid'][:8]} {sim['state']}" if sim else "none"
     if not wt.exists():
         return [f"slot-{s}", status, "-", "no worktree", "-", "-", "-", "-", "-", sim_txt]
@@ -162,7 +162,7 @@ def main():
     rows = [COLS]
     for i, s in enumerate(letters, 1):
         progress(f"Checking slot-{s} ({i}/{len(letters)}): git, DerivedData size, packages...")
-        rows.append(row(pool, st, s, sims, now, profile))
+        rows.append(row(pool, st, s, sims, now, profile, repo))
     progress("")
     widths = [max(len(c) for c in col) for col in zip(*rows)]
     for r in rows:

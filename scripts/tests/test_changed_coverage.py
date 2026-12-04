@@ -62,6 +62,12 @@ class PureTest(unittest.TestCase):
         res = cc.evaluate(changed, lambda p: {1: 1})
         self.assertEqual([f["path"] for f in res["files"]], ["App/Cart.swift"])
 
+    def test_a_file_name_ending_in_test_is_business_code_outside_a_test_folder(self):
+        for prod in ("Payment/ABTest/ABTest.swift", "App/SpeedTest.swift"):
+            self.assertFalse(cc.is_test_file(prod), prod)
+        for test in ("AppTests/CartTest.swift", "BlibliMobile_XCUITest/Flow.swift", "A/BliBliMobile-SwiftTesting/B.swift"):
+            self.assertTrue(cc.is_test_file(test), test)
+
     def test_nothing_unit_testable_gives_no_percent(self):
         res = cc.evaluate({"App/Cart.swift": {1}}, lambda p: {1: None})
         self.assertIsNone(res["percent"])

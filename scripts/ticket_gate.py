@@ -8,13 +8,17 @@ than 7 days for the ticket key found in the current git branch name. Any other b
 
 While active:
   - git commit / git push / gh pr create need a `verified` marker for <KEY>.
-  - git commit also needs the changed files to match the content hash recorded at mark-verified.
-  - gh pr create needs --draft (not --draft=false). gh pr merge is always denied. gh pr ready (or the GraphQL markPullRequestReadyForReview) is denied unless it is --undo.
-  - mcp create_pull_request needs the marker and draft=true. merge_pull_request is always denied.
+  - git commit also needs every changed file to match the hash recorded for it at mark-verified, so the verified
+    work can be committed in several steps while any later edit is denied.
+  - gh pr create needs --draft or -d as a flag of that command (not --draft=false, not a word inside a quoted value). gh pr merge is always denied. gh pr ready (or the GraphQL markPullRequestReadyForReview) is denied unless it is --undo.
+  - mcp create_pull_request needs the marker and draft=true. merge_pull_request is always denied. update_pull_request
+    may not set draft=false. Any MCP server name counts (mcp__<server>__create_pull_request), and the ticket is read
+    from the call's `head` branch first, then from the session branch.
   - git stash|reset|cherry-pick are always denied. git merge|rebase are denied unless they sync with a remote
     branch (the command names `origin/...`) or continue/abort one.
 Always, even with no active ticket: a branch named inject/* may not be pushed or turned into a PR.
 The branch is read from the directory the command targets (`git -C <dir>`, `cd <dir>` or `pushd <dir>`), else from the session cwd.
+While a ticket is armed, a gated command that names two different folders is denied.
 Fails open (allows the call) on any unexpected error, so a bug here cannot block unrelated work. The one exception:
 while any ticket is armed, an error on a command that commit/push/PR/merge/stash/reset/syncs is a deny.
 
@@ -27,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -38,7 +43,7 @@ GIT = r"\bgit\b(?:\s+-C\s+\S+)?\s+"
 PUSH_OR_PR = re.compile(GIT + r"push\b|\bgh\s+pr\s+(create|ready)\b")
 NEEDS_VERIFIED = re.compile(GIT + r"(commit|push)\b|\bgh\s+pr\s+create\b")
 GH_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
-GH_DRAFT = re.compile(r"--draft(?!=(false|0)\b)\b|\s-d\b")
+MCP_TOOL = re.compile(r"^mcp__.*__(create|merge|update)_pull_request$")
 GH_MERGE = re.compile(r"\bgh\s+pr\s+merge\b")
 GH_READY = re.compile(r"\bgh\s+pr\s+ready\b|markPullRequestReadyForReview")
 TARGET_DIR = re.compile(r"(?:\bgit\s+-C|\bcd|\bpushd)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
@@ -61,14 +66,37 @@ def git(cwd, *args):
 def command_cwd(cmd, cwd):
     """(directory, resolved) for a Bash command: the last `git -C <dir>`, `cd <dir>` or `pushd <dir>` target that
     exists, else the session cwd. resolved is False when a target needs the shell to expand it ($VAR, backticks,
-    globs, ~user) or is an option or `cd -`: its real folder is unknown, so a gated command must not trust the answer."""
+    globs, ~user) or is an option or `cd -`, or when the command names two different folders: the folder a gated
+    command runs in is then unknown, so it must not trust the answer."""
     hits = TARGET_DIR.findall(cmd)
     resolved = not any(re.search(r"[$`*?\[{]|^[\"']?(-|~\w)", h) for h in hits)
-    for hit in reversed(hits):
+    dirs = []
+    for hit in hits:
         target = Path(cwd) / Path(hit.strip("\"'")).expanduser()
         if target.is_dir():  # `cd into` in a commit message names no real folder
-            return str(target), resolved
-    return cwd, resolved
+            dirs.append(str(target.resolve()))
+    if len(set(dirs)) > 1:
+        resolved = False
+    return (dirs[-1] if dirs else cwd), resolved
+
+
+def create_is_draft(cmd):
+    """True when every `gh pr create` in cmd carries --draft (or -d) as a flag of its own segment. A flag inside a
+    quoted value (--body "use --draft") or in another command (git branch -d) does not count."""
+    lex = shlex.shlex(cmd.replace("\n", ";"), posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    tokens = list(lex)
+    segments, i = [], 0
+    while i < len(tokens):
+        if tokens[i:i + 3] == ["gh", "pr", "create"]:
+            j = i + 3
+            while j < len(tokens) and not re.fullmatch(r"[;&|()]+", tokens[j]):
+                j += 1
+            segments.append(tokens[i + 3:j])
+            i = j
+        else:
+            i += 1
+    return all(any(t in ("--draft", "-d", "--draft=true", "--draft=1") for t in seg) for seg in segments)
 
 
 def branch_name(cwd):
@@ -80,8 +108,8 @@ def ticket_key(branch):
     return m.group(0) if m else None
 
 
-def content_hash(cwd):
-    """Hash of every changed or untracked file, by path and bytes. Same before and after `git add`."""
+def file_hashes(cwd):
+    """{path: sha256 of its bytes} for every changed or untracked file. Same before and after `git add`."""
     root = Path(git(cwd, "rev-parse", "--show-toplevel").decode().strip())
     out = git(cwd, "status", "--porcelain", "-z", "--untracked-files=all").decode().split("\0")
     paths, i = [], 0
@@ -93,12 +121,18 @@ def content_hash(cwd):
         paths.append(entry[3:])
         if entry[0] in "RC":  # renames carry a second path
             i += 1
-    h = hashlib.sha256()
-    for p in sorted(set(paths)):
-        f = root / p
-        h.update(p.encode() + b"\0")
-        h.update(f.read_bytes() if f.is_file() else b"<gone>")
-    return h.hexdigest()
+    return {p: hashlib.sha256((root / p).read_bytes() if (root / p).is_file() else b"<gone>").hexdigest()
+            for p in set(paths)}
+
+
+def matches_verified(marker, cwd):
+    """True when every file still changed matches what was verified. Files already committed drop out of the list,
+    so the verified work can go in over several commits; an edit, or a file added after verification, does not match."""
+    try:
+        verified = json.loads(marker.read_text())
+    except ValueError:
+        return False
+    return all(verified.get(p) == h for p, h in file_hashes(cwd).items())
 
 
 def any_active(now=None):
@@ -145,7 +179,7 @@ def cli(action, key=None):
     if action == "mark-active":
         (st / "active" / key).write_text(str(time.time()))
     elif action == "mark-verified":
-        (st / "verified" / key).write_text(content_hash(str(Path.cwd())))
+        (st / "verified" / key).write_text(json.dumps(file_hashes(str(Path.cwd()))))
     elif action == "clear":
         for sub in ("active", "verified"):
             (st / sub / key).unlink(missing_ok=True)
@@ -160,28 +194,39 @@ def hook(data):
     resolved = True
     if tool == "Bash":
         cwd, resolved = command_cwd(inp.get("command", ""), cwd)
-    branch = branch_name(cwd)
+    mcp = MCP_TOOL.match(tool)
+    action = mcp.group(1) if mcp else None
+    try:
+        branch = branch_name(cwd)
+    except subprocess.CalledProcessError:
+        if not mcp:
+            raise
+        branch = ""  # an MCP call can come from outside any checkout; its `head` still names the ticket
 
     head = inp.get("head") or ""
     if branch.startswith("inject/") or head.startswith("inject/"):
-        pushing = tool == "mcp__github__create_pull_request" or (
+        pushing = action == "create" or (
             tool == "Bash" and PUSH_OR_PR.search(inp.get("command", "")))
         if pushing:
             deny(f"ios-orchestration: {head or branch} is a throwaway SDK integration branch. It is never pushed or turned into a PR.")
 
     if not resolved and GATED.search(inp.get("command", "")) and any_active():
         deny("ios-orchestration: this command's cd or git -C target is not known until the shell runs it, and a ticket "
-             "is armed. Use a literal folder path, or run it from the ticket's checkout.")
-    key = ticket_key(branch)
+             "is armed (or it names two folders). Use one literal folder path, or run it from the ticket's checkout.")
+    key = (ticket_key(head) if mcp else None) or ticket_key(branch)
     if not key or not is_active(key):
         return
     st = state_dir()
     marker = st / "verified" / key
     verified = marker.exists()
 
-    if tool == "mcp__github__merge_pull_request":
+    if action == "merge":
         deny(f"ios-orchestration {key}: merging is never done by the agent.")
-    if tool == "mcp__github__create_pull_request":
+    if action == "update":
+        if inp.get("draft") is False:
+            deny(f"ios-orchestration {key}: marking a PR ready is never done by the agent.")
+        return
+    if action == "create":
         if not verified:
             deny(f"ios-orchestration {key}: run ios-orchestration-verify-ticket first (no verified marker).")
         if inp.get("draft") is not True:
@@ -195,7 +240,7 @@ def hook(data):
         deny(f"ios-orchestration {key}: merging is never done by the agent.")
     if GH_READY.search(cmd) and "--undo" not in cmd:
         deny(f"ios-orchestration {key}: marking a PR ready is never done by the agent (gh pr ready --undo is fine).")
-    if GH_CREATE.search(cmd) and not GH_DRAFT.search(cmd):
+    if GH_CREATE.search(cmd) and not create_is_draft(cmd):
         deny(f"ios-orchestration {key}: open the PR as a draft (gh pr create --draft).")
     if ALWAYS_BLOCKED.search(cmd):
         deny(f"ios-orchestration {key}: stash/reset/cherry-pick are blocked during the flow.")
@@ -206,7 +251,7 @@ def hook(data):
         if not verified:
             deny(f"ios-orchestration {key}: run ios-orchestration-verify-ticket first (no verified marker). "
                  "Commit, push and PR creation stay blocked until build, tests, click tests and review pass.")
-        if COMMIT.search(cmd) and marker.read_text().strip() != content_hash(cwd):
+        if COMMIT.search(cmd) and not matches_verified(marker, cwd):
             deny(f"ios-orchestration {key}: files changed since verification. Re-run ios-orchestration-verify-ticket "
                  f"(or `ticket_gate.py mark-verified {key}` if the change is intended).")
 
