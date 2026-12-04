@@ -1,0 +1,39 @@
+skills/ios-orchestration-testforge-verify/SKILL.md
+  s_98649108441387::t_d51d23d3b082e6 3,11-13,16,21-24,26-31,33-34,38-39,41,44-60,62-63,65-69,71
+scripts/tests/test_gate.py
+  s_98649108441387::t_55bd17b95e0b24 129-135
+  s_98649108441387::t_d51d23d3b082e6 117-128,136-142
+scripts/ticket_gate.py
+  s_98649108441387::t_55bd17b95e0b24 17,44,62-64,66,69-71,160,162,172-174
+  s_98649108441387::t_d51d23d3b082e6 18-19,47,67-68,104-107,155,218,220-221,225-229
+scripts/doctor.py
+  s_98649108441387::t_d51d23d3b082e6 44-47
+scripts/tests/test_changed_coverage.py
+  s_98649108441387::t_d51d23d3b082e6 69-74,158,162-163
+scripts/tests/test_doctor.py
+  s_98649108441387::t_d51d23d3b082e6 9,129-144,151,155
+skills/ios-orchestration-enrich-plan/SKILL.md
+  s_98649108441387::t_d51d23d3b082e6 16-18,26-32,54,66-68
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_98649108441387::t_d51d23d3b082e6 35,48-51
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_98649108441387::t_d51d23d3b082e6 71
+scripts/changed_coverage.py
+  s_98649108441387::t_d51d23d3b082e6 11-12,86,96,105,188-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "da2ade77e1df5941337338bdb352c196db936a5a",
+  "prompts": {},
+  "sessions": {
+    "s_98649108441387": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5114c346-9c26-45c5-8b10-a1698dd96426",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
