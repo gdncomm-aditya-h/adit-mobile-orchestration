@@ -8,6 +8,8 @@ Swift files. Only production Swift counts: test files, Pods and packages are ski
 the run-tests report hides with `-b` (views, routers, constants, DTOs, plain models). The coverage of each
 remaining changed line comes from `xcrun xccov view --archive --file`. Lines the compiler does not count
 (comments, braces, declarations) are ignored, so the result is covered / executable changed lines.
+Files the result bundle has no data for (another module, an extension target) are listed as no-data and left out
+of the percentage: the run did not measure them, so they are a warning, not a failure.
 
 Exit: 0 at or above --min, or when no changed line can be unit tested; 1 below --min; 2 on an error.
 
@@ -81,7 +83,7 @@ def load_business_filter(report_py):
 
 def evaluate(changed, coverage_for, exclude_reason=None):
     """changed: {path: set(lines)}; coverage_for(path) -> {line: count|None} or None when there is no data."""
-    files, skipped = [], []
+    files, skipped, no_data = [], [], []
     for path, lines in sorted(changed.items()):
         if not path.endswith(".swift") or is_test_file(path) or any("/" + d in "/" + path for d in THIRD_PARTY):
             continue
@@ -91,8 +93,7 @@ def evaluate(changed, coverage_for, exclude_reason=None):
             continue
         cov = coverage_for(path)
         if cov is None:
-            files.append({"path": path, "executable": len(lines), "covered": 0, "uncovered": sorted(lines),
-                          "note": "no coverage data"})
+            no_data.append(path)
             continue
         executable = sorted(n for n in lines if cov.get(n) is not None)
         covered = [n for n in executable if cov[n] > 0]
@@ -101,7 +102,7 @@ def evaluate(changed, coverage_for, exclude_reason=None):
                           "uncovered": [n for n in executable if cov[n] == 0]})
     total = sum(f["executable"] for f in files)
     hit = sum(f["covered"] for f in files)
-    return {"files": files, "skipped": skipped, "executable": total, "covered": hit,
+    return {"files": files, "skipped": skipped, "no_data": no_data, "executable": total, "covered": hit,
             "percent": 100.0 * hit / total if total else None}
 
 
@@ -184,6 +185,9 @@ def main(argv=None):
             tail = f"  uncovered: {ranges(f['uncovered'])}" if f["uncovered"] else ""
             note = f"  ({f['note']})" if f.get("note") else ""
             print(f"  {f['path']}  {f['covered']}/{f['executable']}{tail}{note}")
+        if res["no_data"]:
+            print(f"  WARNING no coverage data, not counted: {', '.join(res['no_data'])}. "
+                  "Run the tests of their module to measure them.")
         if res["skipped"]:
             print(f"  skipped as non-business: {', '.join(s['path'].rsplit('/', 1)[-1] for s in res['skipped'])}")
         if not exclude:

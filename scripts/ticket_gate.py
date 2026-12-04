@@ -14,8 +14,9 @@ While active:
   - git stash|reset|cherry-pick are always denied. git merge|rebase are denied unless they sync with a remote
     branch (the command names `origin/...`) or continue/abort one.
 Always, even with no active ticket: a branch named inject/* may not be pushed or turned into a PR.
-The branch is read from the directory the command targets (`git -C <dir>` or `cd <dir>`), else from the session cwd.
-Fails open (allows the call) on any unexpected error, so a bug here cannot block unrelated work.
+The branch is read from the directory the command targets (`git -C <dir>`, `cd <dir>` or `pushd <dir>`), else from the session cwd.
+Fails open (allows the call) on any unexpected error, so a bug here cannot block unrelated work. The one exception:
+while any ticket is armed, an error on a command that commit/push/PR/merge/stash/reset/syncs is a deny.
 
 State folder: ~/.claude/ios-ticket-flow/state/gate (override the base with IOS_TICKET_FLOW_HOME).
 
@@ -40,9 +41,10 @@ GH_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
 GH_DRAFT = re.compile(r"--draft(?!=(false|0)\b)\b|\s-d\b")
 GH_MERGE = re.compile(r"\bgh\s+pr\s+merge\b")
 GH_READY = re.compile(r"\bgh\s+pr\s+ready\b|markPullRequestReadyForReview")
-TARGET_DIR = re.compile(r"(?:\bgit\s+-C|\bcd)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
+TARGET_DIR = re.compile(r"(?:\bgit\s+-C|\bcd|\bpushd)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
 ALWAYS_BLOCKED = re.compile(GIT + r"(stash|reset|cherry-pick)\b")
 SYNC_CMD = re.compile(GIT + r"(merge|rebase)\b")
+GATED = re.compile("|".join(r.pattern for r in (NEEDS_VERIFIED, GH_MERGE, GH_READY, ALWAYS_BLOCKED, SYNC_CMD)))
 SYNC_OK = re.compile(r"origin/|--continue|--abort|--quit")
 COMMIT = re.compile(GIT + r"commit\b")
 
@@ -57,11 +59,16 @@ def git(cwd, *args):
 
 
 def command_cwd(cmd, cwd):
-    """Directory a Bash command works in: the last `git -C <dir>` or `cd <dir>` target, else the session cwd."""
+    """(directory, resolved) for a Bash command: the last `git -C <dir>`, `cd <dir>` or `pushd <dir>` target that
+    exists, else the session cwd. resolved is False when a target needs the shell to expand it ($VAR, backticks,
+    globs, ~user) or is an option or `cd -`: its real folder is unknown, so a gated command must not trust the answer."""
     hits = TARGET_DIR.findall(cmd)
-    if not hits:
-        return cwd
-    return str(Path(cwd) / Path(hits[-1].strip("\"'")).expanduser())
+    resolved = not any(re.search(r"[$`*?\[{]|^[\"']?(-|~\w)", h) for h in hits)
+    for hit in reversed(hits):
+        target = Path(cwd) / Path(hit.strip("\"'")).expanduser()
+        if target.is_dir():  # `cd into` in a commit message names no real folder
+            return str(target), resolved
+    return cwd, resolved
 
 
 def branch_name(cwd):
@@ -92,6 +99,10 @@ def content_hash(cwd):
         h.update(p.encode() + b"\0")
         h.update(f.read_bytes() if f.is_file() else b"<gone>")
     return h.hexdigest()
+
+
+def any_active(now=None):
+    return any(is_active(f.name, now) for f in (state_dir() / "active").glob("*"))
 
 
 def is_active(key, now=None):
@@ -141,14 +152,14 @@ def cli(action, key=None):
     print(f"{action} {key}: ok")
 
 
-def hook():
-    data = json.load(sys.stdin)
+def hook(data):
     cwd = data.get("cwd") or "."
     tool, inp = data.get("tool_name", ""), data.get("tool_input", {})
     if tool == "Bash" and not re.search(r"\b(git|gh)\b", inp.get("command", "")):
         return  # most Bash calls: skip the git lookup entirely
+    resolved = True
     if tool == "Bash":
-        cwd = command_cwd(inp.get("command", ""), cwd)
+        cwd, resolved = command_cwd(inp.get("command", ""), cwd)
     branch = branch_name(cwd)
 
     head = inp.get("head") or ""
@@ -158,6 +169,9 @@ def hook():
         if pushing:
             deny(f"ios-orchestration: {head or branch} is a throwaway SDK integration branch. It is never pushed or turned into a PR.")
 
+    if not resolved and GATED.search(inp.get("command", "")) and any_active():
+        deny("ios-orchestration: this command's cd or git -C target is not known until the shell runs it, and a ticket "
+             "is armed. Use a literal folder path, or run it from the ticket's checkout.")
     key = ticket_key(branch)
     if not key or not is_active(key):
         return
@@ -201,9 +215,15 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         cli(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
     else:
+        data = {}
         try:
-            hook()
+            data = json.load(sys.stdin)
+            hook(data)
         except SystemExit:
             raise
         except Exception:
-            pass  # fail open
+            cmd = (data.get("tool_input") or {}).get("command", "") if isinstance(data, dict) else ""
+            if cmd and GATED.search(cmd) and any_active():
+                deny("ios-orchestration: the gate could not read this command's branch, and a ticket is armed. "
+                     "Run the command from the ticket's checkout, or clear the ticket with ticket_gate.py clear <KEY>.")
+            # otherwise fail open

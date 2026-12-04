@@ -114,6 +114,32 @@ class GateTest(unittest.TestCase):
     def test_not_a_repo_fails_open(self):
         self.assertEqual(self.hook("Bash", {"command": "git commit -m x"}, cwd=self.tmp.name), "allow")
 
+    def test_cd_words_that_name_no_folder_do_not_hide_the_branch(self):
+        self.cli("mark-active", "IOS-1")
+        for cmd in ('git commit -am "fix: cd into slot folder"', "git push && cd -",
+                    'cd "$WT" && git commit -m x', f"cd {self.repo} && git push && cd -"):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+
+    def test_unexpanded_target_cannot_hide_an_armed_checkout_from_another_branch(self):
+        self.cli("mark-active", "IOS-1")
+        git(self.repo, "checkout", "-q", "-b", "adit/improvement/IOS-2", e=env(self.home))
+        for cmd in ('cd "$WT" && git push', "git -C `pwd`/x commit -m x", "cd ~bob/w && git push"):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+        self.assertEqual(self.bash("git commit -m x"), "allow")  # plain commands on the unarmed branch stay free
+        for cmd in ("cd /tmp/w* && git push", "pushd $WT && git push"):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+
+    def test_unexpanded_target_still_gets_the_inject_check_with_no_ticket_armed(self):
+        git(self.repo, "checkout", "-q", "-b", "inject/Sdk-IOS-9", e=env(self.home))
+        self.assertEqual(self.bash('cd "$WT" && git push origin HEAD'), "deny")
+        self.assertEqual(self.bash('cd "$WT" && git commit -m x'), "allow")
+
+    def test_gated_command_is_denied_on_error_while_armed_but_not_otherwise(self):
+        self.assertEqual(self.hook("Bash", {"command": "git commit -m x"}, cwd=self.tmp.name), "allow")
+        self.cli("mark-active", "IOS-1")
+        self.assertEqual(self.hook("Bash", {"command": "git commit -m x"}, cwd=self.tmp.name), "deny")
+        self.assertEqual(self.hook("Bash", {"command": "git log"}, cwd=self.tmp.name), "allow")
+
     def test_github_tools(self):
         self.cli("mark-active", "IOS-1")
         self.assertEqual(self.hook("mcp__github__merge_pull_request", {}), "deny")

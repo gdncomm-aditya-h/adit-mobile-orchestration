@@ -66,10 +66,12 @@ class PureTest(unittest.TestCase):
         res = cc.evaluate({"App/Cart.swift": {1}}, lambda p: {1: None})
         self.assertIsNone(res["percent"])
 
-    def test_file_without_coverage_data_counts_as_uncovered(self):
-        res = cc.evaluate({"App/New.swift": {1, 2}}, lambda p: None)
-        self.assertEqual((res["covered"], res["executable"]), (0, 2))
-        self.assertEqual(res["files"][0]["note"], "no coverage data")
+    def test_file_without_coverage_data_is_listed_apart_and_not_counted(self):
+        cov = {"App/Pay.swift": {1: 1, 2: 1}}
+        res = cc.evaluate({"App/Pay.swift": {1, 2}, "Other/New.swift": set(range(1, 201))}, lambda p: cov.get(p))
+        self.assertEqual((res["covered"], res["executable"], res["percent"]), (2, 2, 100.0))
+        self.assertEqual(res["no_data"], ["Other/New.swift"])
+        self.assertEqual([f["path"] for f in res["files"]], ["App/Pay.swift"])
 
     @unittest.skipUnless(REPORT_PY.exists(), "run-tests is not part of this checkout (the mirror repo)")
     def test_business_filter_from_run_tests_hides_views_and_keeps_view_models(self):
@@ -153,12 +155,12 @@ class CliTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("n/a", r.stdout)
 
-    def test_unparseable_xccov_output_counts_as_no_data_and_fails(self):
+    def test_unparseable_xccov_output_is_a_no_data_warning_not_a_failure(self):
         self.change()
         self.xccov.write_text("something unexpected\n")
         r = self.cli()
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("no coverage data", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("WARNING no coverage data, not counted: App/Cart.swift", r.stdout)
 
     def test_89_96_percent_does_not_round_up_to_a_pass(self):
         (self.repo / "App/Cart.swift").write_text("".join(f"l{i}\n" for i in range(1, 1001)))

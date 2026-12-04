@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from gitfixture import SCRIPTS, env, make_repo
 
@@ -125,15 +126,33 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (0, ""))
 
 
+class XcodeCheckTest(unittest.TestCase):
+    def rows(self, version_exit):
+        def fake_sh(*cmd, cwd=None):
+            return (version_exit, "") if cmd[:2] == ("xcodebuild", "-version") else (0, "")
+        with mock.patch.object(doctor.shutil, "which", lambda t: f"/usr/bin/{t}"), mock.patch.object(doctor, "sh", fake_sh):
+            return doctor.check_tools()
+
+    def test_shim_without_xcode_is_missing(self):
+        rows = self.rows(1)
+        self.assertIn(("xcodebuild", "MISSING", "app and package builds"), rows)
+        self.assertTrue(doctor.preflight(["xcode"], rows)[0].startswith("BLOCKER: xcodebuild MISSING"))
+
+    def test_working_xcode_is_ok(self):
+        self.assertIn(("xcodebuild", "ok", "app and package builds"), self.rows(0))
+
+
 class PluginTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.plugins = Path(self.tmp.name) / "plugins"
         self.plugins.mkdir()
         os.environ["CLAUDE_CONFIG_DIR"] = self.tmp.name
+        os.environ["IOS_TICKET_FLOW_HOME"] = self.tmp.name  # never read the engineer's real gate markers
 
     def tearDown(self):
         os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        os.environ.pop("IOS_TICKET_FLOW_HOME", None)
         self.tmp.cleanup()
 
     def write(self, installed, markets=("agent-plugins", "ponytail", "ecc", "claude-plugins-official")):

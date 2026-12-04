@@ -41,7 +41,10 @@ def check_tools():
     for tool, why in (("git", "all flows"), ("gh", "PRs, reviews, repo validation"), ("python3", "gate hook and scripts"),
                       ("xcodebuild", "app and package builds"), ("xcrun", "simulators"),
                       ("jq", "PR watcher")):
-        rows.append((tool, "ok" if shutil.which(tool) else "MISSING", why))
+        found = bool(shutil.which(tool))
+        if found and tool == "xcodebuild":  # /usr/bin/xcodebuild is a shim that fails when only the Command Line Tools are installed
+            found = sh("xcodebuild", "-version")[0] == 0
+        rows.append((tool, "ok" if found else "MISSING", why))
     if shutil.which("gh"):
         code, out = sh("gh", "auth", "status")
         rows.append(("gh auth", "ok" if code == 0 else "NOT LOGGED IN", "run: gh auth login" if code else ""))
