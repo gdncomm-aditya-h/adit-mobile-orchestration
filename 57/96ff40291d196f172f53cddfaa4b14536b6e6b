@@ -1,0 +1,45 @@
+scripts/ticket_gate.py
+  s_3b6b81c8820177::t_39971db49de72f 11-16,21,34,46,69-70,73-74,77-99,111-112,124-135,182,197-204,208,215-216,223,225-229,243,254
+scripts/pr_watch.sh
+  s_3b6b81c8820177::t_39971db49de72f 7,36-37,51,53-54
+scripts/lint_new.py
+  s_3b6b81c8820177::t_39971db49de72f 57-68,75
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_3b6b81c8820177::t_39971db49de72f 26
+scripts/slot_health.py
+  s_3b6b81c8820177::t_39971db49de72f 117,121,165
+scripts/tests/test_slots.py
+  s_3b6b81c8820177::t_39971db49de72f 39-43
+scripts/tests/test_lint_new.py
+  s_3b6b81c8820177::t_39971db49de72f 87-104
+scripts/ticket_slots.py
+  s_3b6b81c8820177::t_39971db49de72f 139-146,227
+scripts/changed_coverage.py
+  s_3b6b81c8820177::t_39971db49de72f 36-39
+scripts/tests/test_gate.py
+  s_3b6b81c8820177::t_39971db49de72f 51-73,174-199
+  s_3b6b81c8820177::t_c83d91656dca97 200
+scripts/tests/test_changed_coverage.py
+  s_3b6b81c8820177::t_39971db49de72f 65-70
+scripts/tests/test_pr_watch.py
+  s_3b6b81c8820177::t_39971db49de72f 19,29,31-32,84-87
+  s_3b6b81c8820177::t_2c174a5dd4bfae 88
+hooks/hooks.json
+  s_3b6b81c8820177::t_39971db49de72f 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "5796ff40291d196f172f53cddfaa4b14536b6e6b",
+  "prompts": {},
+  "sessions": {
+    "s_3b6b81c8820177": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76002f55-3ed3-4775-97f2-2f5227cc6267",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
