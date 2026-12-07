@@ -61,6 +61,16 @@ class GateTest(unittest.TestCase):
         (self.repo / "c.txt").write_text("added after verification\n")
         self.assertEqual(self.bash("git commit -am rest"), "deny")
 
+    def test_commit_push_and_pr_must_stand_alone_while_armed(self):
+        self.cli("mark-active", "IOS-1")
+        self.cli("mark-verified", "IOS-1")
+        for cmd in ("git add a.txt && git commit -m x", "git commit -m x | cat", "git commit -m x; ls",
+                    "echo hi > f && git push", "git push &", 'git commit -m "$(git add a.txt)"',
+                    "git commit -m `git add a.txt`", "git commit -F <(git add a.txt)"):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+        for cmd in ("git commit -m x", f"cd {self.repo} && git push", "git commit -m 'a && b'"):
+            self.assertEqual(self.bash(cmd), "allow", cmd)
+
     def test_staged_content_must_be_what_was_verified(self):
         self.cli("mark-active", "IOS-1")
         self.cli("mark-verified", "IOS-1")
@@ -77,10 +87,10 @@ class GateTest(unittest.TestCase):
         for cmd in ("git branch -d old && gh pr create --title t", 'gh pr create --body "use --draft"',
                     "gh pr create --title t\ngit branch -d x", "gh pr create --draft && gh pr create --title t"):
             self.assertEqual(self.bash(cmd), "deny", cmd)
-        for cmd in ("gh pr create --draft --draft=false --title t", "gh pr create -d --draft=0 --title t"):
+        for cmd in ("gh pr create --draft --draft=false --title t", "gh pr create -d --draft=0 --title t",
+                    "gh pr create --draft -d=false --title t", "gh pr create --draft -td --title t"):
             self.assertEqual(self.bash(cmd), "deny", cmd)
-        for cmd in ("gh pr create --draft=false --draft --title t", "gh pr create --draft --title t", "gh pr create -d --title t",
-                    "git branch -d x && gh pr create --draft --title t"):
+        for cmd in ("gh pr create --draft=false --draft --title t", "gh pr create --draft --title t", "gh pr create -d --title t"):
             self.assertEqual(self.bash(cmd), "allow", cmd)
 
     def test_push_and_pr_need_verified(self):

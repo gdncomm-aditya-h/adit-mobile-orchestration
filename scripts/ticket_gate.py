@@ -19,7 +19,8 @@ While active:
     branch (the command names `origin/...`) or continue/abort one.
 Always, even with no active ticket: a branch named inject/* may not be pushed or turned into a PR.
 The branch is read from the directory the command targets (`git -C <dir>`, `cd <dir>` or `pushd <dir>`), else from the session cwd.
-While a ticket is armed, a gated command that names two different folders is denied.
+While a ticket is armed, a gated command that names two different folders is denied, and commit, push and
+gh pr create must stand alone (optionally after `cd <dir> &&`).
 Fails open (allows the call) on any unexpected error, so a bug here cannot block unrelated work. The one exception:
 while any ticket is armed, an error on a command that commit/push/PR/merge/stash/reset/syncs is a deny.
 
@@ -87,10 +88,11 @@ def _draft_state(tokens):
     """Whether the last draft flag of a gh pr create segment turns draft on: `--draft --draft=false` is off."""
     on = False
     for t in tokens:
-        if t in ("--draft", "-d") or re.fullmatch(r"--draft=(true|1|t|True|TRUE)", t):
-            on = True
-        elif t.startswith("--draft="):
-            on = False
+        m = re.fullmatch(r"(?:--draft|-d)(?:=(.*))?", t)
+        if m:
+            on = m.group(1) is None or m.group(1) in ("true", "1", "t", "T", "True", "TRUE")
+        elif re.fullmatch(r"-[A-Za-z]*d[A-Za-z]*(=.*)?", t):
+            on = False  # a short-flag group or odd form that names d: unreadable, so not draft
     return on
 
 
@@ -113,6 +115,27 @@ def create_is_draft(cmd):
     if not segments:  # GH_CREATE matched but the lexer found no `gh pr create`: unreadable, so not draft
         return False
     return all(_draft_state(seg) for seg in segments)
+
+
+def is_standalone(cmd):
+    """True when cmd is one command, optionally after `cd <dir> &&`. While a ticket is armed, commit, push and PR
+    creation must stand alone: nothing before them in the same call can then change the index, the files or the
+    folder after the gate has looked, and no later `cd` or pipe can change what it saw."""
+    if re.search(r"`|\$\(|<\(|>\(", cmd):  # a substitution runs other commands before this one, even inside quotes
+        return False
+    lex = shlex.shlex(cmd.replace("\n", ";"), posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    statements, cur = [], []
+    for t in lex:
+        if re.fullmatch(r"[;&|()<>]+", t):
+            if t != "&&":
+                return False
+            statements.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    statements.append(cur)
+    return all(st[:1] in (["cd"], ["pushd"]) and len(st) == 2 for st in statements[:-1]) and bool(statements[-1])
 
 
 def branch_name(cwd):
@@ -289,6 +312,9 @@ def hook(data):
         deny(f"ios-orchestration {key}: merge/rebase are only allowed to sync with the base branch "
              "(name it as origin/<branch>) or to --continue/--abort.")
     if NEEDS_VERIFIED.search(cmd):
+        if not is_standalone(cmd):
+            deny(f"ios-orchestration {key}: run commit, push and PR creation as their own command (an optional "
+                 "`cd <dir> &&` first). Do not chain them with other commands, pipes or redirects.")
         if not verified:
             deny(f"ios-orchestration {key}: run ios-orchestration-verify-ticket first (no verified marker). "
                  "Commit, push and PR creation stay blocked until build, tests, click tests and review pass.")
