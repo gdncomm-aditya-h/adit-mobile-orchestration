@@ -71,6 +71,9 @@ def command_cwd(cmd, cwd):
     hits = TARGET_DIR.findall(cmd)
     resolved = not any(re.search(r"[$`*?\[{]|^[\"']?(-|~\w)", h) for h in hits)
     dirs = []
+    first = TARGET_DIR.search(cmd)
+    if not first or GATED.search(cmd[:first.start()]):  # a gated command before any target runs in the session cwd
+        dirs.append(str(Path(cwd).resolve()))
     for hit in hits:
         target = Path(cwd) / Path(hit.strip("\"'")).expanduser()
         if target.is_dir():  # `cd into` in a commit message names no real folder
@@ -96,6 +99,8 @@ def create_is_draft(cmd):
             i = j
         else:
             i += 1
+    if not segments:  # GH_CREATE matched but the lexer found no `gh pr create`: unreadable, so not draft
+        return False
     return all(any(t in ("--draft", "-d", "--draft=true", "--draft=1") for t in seg) for seg in segments)
 
 
@@ -204,6 +209,8 @@ def hook(data):
         branch = ""  # an MCP call can come from outside any checkout; its `head` still names the ticket
 
     head = inp.get("head") or ""
+    if not isinstance(head, str):
+        raise TypeError("head must be a string")  # the outer handler denies while a ticket is armed
     if branch.startswith("inject/") or head.startswith("inject/"):
         pushing = action == "create" or (
             tool == "Bash" and PUSH_OR_PR.search(inp.get("command", "")))
@@ -213,7 +220,12 @@ def hook(data):
     if not resolved and GATED.search(inp.get("command", "")) and any_active():
         deny("ios-orchestration: this command's cd or git -C target is not known until the shell runs it, and a ticket "
              "is armed (or it names two folders). Use one literal folder path, or run it from the ticket's checkout.")
-    key = (ticket_key(head) if mcp else None) or ticket_key(branch)
+    if action in ("merge", "update") and any_active():  # these calls name no ticket, so any armed ticket gates them
+        if action == "merge":
+            deny("ios-orchestration: merging is never done by the agent.")
+        if "draft" in inp and inp["draft"] is not True:
+            deny("ios-orchestration: marking a PR ready is never done by the agent.")
+    key = (ticket_key(head) if action == "create" else None) or ticket_key(branch)
     if not key or not is_active(key):
         return
     st = state_dir()
@@ -267,6 +279,8 @@ if __name__ == "__main__":
         except SystemExit:
             raise
         except Exception:
+            if isinstance(data, dict) and MCP_TOOL.match(str(data.get("tool_name", ""))) and any_active():
+                deny("ios-orchestration: the gate could not read this PR tool call, and a ticket is armed.")
             cmd = (data.get("tool_input") or {}).get("command", "") if isinstance(data, dict) else ""
             if cmd and GATED.search(cmd) and any_active():
                 deny("ios-orchestration: the gate could not read this command's branch, and a ticket is armed. "
