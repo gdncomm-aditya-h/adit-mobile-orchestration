@@ -61,13 +61,25 @@ class GateTest(unittest.TestCase):
         (self.repo / "c.txt").write_text("added after verification\n")
         self.assertEqual(self.bash("git commit -am rest"), "deny")
 
+    def test_staged_content_must_be_what_was_verified(self):
+        self.cli("mark-active", "IOS-1")
+        self.cli("mark-verified", "IOS-1")
+        (self.repo / "a.txt").write_text("sneaky\n")
+        git(self.repo, "add", "a.txt", e=env(self.home))
+        (self.repo / "a.txt").write_text("one\n")  # the disk file is back to the verified bytes, the index is not
+        self.assertEqual(self.bash("git commit -m x"), "deny")
+        git(self.repo, "add", "a.txt", e=env(self.home))
+        self.assertEqual(self.bash("git commit -m x"), "allow")
+
     def test_draft_flag_must_belong_to_the_create_command(self):
         self.cli("mark-active", "IOS-1")
         self.cli("mark-verified", "IOS-1")
         for cmd in ("git branch -d old && gh pr create --title t", 'gh pr create --body "use --draft"',
                     "gh pr create --title t\ngit branch -d x", "gh pr create --draft && gh pr create --title t"):
             self.assertEqual(self.bash(cmd), "deny", cmd)
-        for cmd in ("gh pr create --draft --title t", "gh pr create -d --title t",
+        for cmd in ("gh pr create --draft --draft=false --title t", "gh pr create -d --draft=0 --title t"):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+        for cmd in ("gh pr create --draft=false --draft --title t", "gh pr create --draft --title t", "gh pr create -d --title t",
                     "git branch -d x && gh pr create --draft --title t"):
             self.assertEqual(self.bash(cmd), "allow", cmd)
 
@@ -186,6 +198,9 @@ class GateTest(unittest.TestCase):
         self.assertEqual(self.hook("mcp__other__merge_pull_request", {}), "deny")
         self.assertEqual(self.hook("mcp__other__update_pull_request", {"draft": False}), "deny")
         self.assertEqual(self.hook("mcp__other__update_pull_request", {"title": "t"}), "allow")
+        # head and session branch name different tickets while one is armed
+        self.assertEqual(self.hook("mcp__other__create_pull_request", {"head": "me/bugfix/IOS-2", "draft": True}), "deny")
+        self.assertEqual(self.hook("mcp__other__create_pull_request", {"head": "me:inject/Sdk-IOS-9", "draft": True}), "deny")
         self.assertEqual(self.hook("mcp__other__update_pull_request", {"draft": "false"}), "deny")
         git(self.repo, "checkout", "-q", "develop-x", e=env(self.home))  # no ticket in the session branch
         self.assertEqual(self.hook("mcp__other__merge_pull_request", {}), "deny")  # any armed ticket gates merge
@@ -205,6 +220,9 @@ class GateTest(unittest.TestCase):
         self.assertEqual(self.bash(f"git commit -m x && cd {other}"), "deny")
         self.assertEqual(self.hook("Bash", {"command": f"cd {self.repo} && git commit -m x"}, cwd=other), "allow")
         self.assertEqual(self.hook("Bash", {"command": f"cd {self.repo} && git status"}, cwd=other), "allow")
+        # a fake cd (no such folder) must not hide that the commit runs in the session cwd
+        self.assertEqual(self.bash(f'echo "cd foo" && git commit -m x && cd {other}'), "deny")
+        self.assertEqual(self.bash(f"(cd {other} && ls); git commit -m x"), "deny")
 
     def test_inject_branch_never_pushed(self):
         git(self.repo, "checkout", "-q", "-b", "inject/Blibli-Assets-IOS-1", e=env(self.home))

@@ -10,10 +10,11 @@ While active:
   - git commit / git push / gh pr create need a `verified` marker for <KEY>.
   - git commit also needs every changed file to match the hash recorded for it at mark-verified, so the verified
     work can be committed in several steps while any later edit is denied.
-  - gh pr create needs --draft or -d as a flag of that command (not --draft=false, not a word inside a quoted value). gh pr merge is always denied. gh pr ready (or the GraphQL markPullRequestReadyForReview) is denied unless it is --undo.
+  - gh pr create needs --draft or -d as a flag of that command, the last --draft flag winning (not a word inside a quoted value). gh pr merge is always denied. gh pr ready (or the GraphQL markPullRequestReadyForReview) is denied unless it is --undo.
   - mcp create_pull_request needs the marker and draft=true. merge_pull_request is always denied. update_pull_request
     may not set draft=false. Any MCP server name counts (mcp__<server>__create_pull_request), and the ticket is read
-    from the call's `head` branch first, then from the session branch.
+    from the call's `head` branch and the session branch; if they name different tickets and one is armed, it is denied.
+  - git commit also needs what is staged to equal what was verified.
   - git stash|reset|cherry-pick are always denied. git merge|rebase are denied unless they sync with a remote
     branch (the command names `origin/...`) or continue/abort one.
 Always, even with no active ticket: a branch named inject/* may not be pushed or turned into a PR.
@@ -68,19 +69,29 @@ def command_cwd(cmd, cwd):
     exists, else the session cwd. resolved is False when a target needs the shell to expand it ($VAR, backticks,
     globs, ~user) or is an option or `cd -`, or when the command names two different folders: the folder a gated
     command runs in is then unknown, so it must not trust the answer."""
-    hits = TARGET_DIR.findall(cmd)
-    resolved = not any(re.search(r"[$`*?\[{]|^[\"']?(-|~\w)", h) for h in hits)
-    dirs = []
-    first = TARGET_DIR.search(cmd)
-    if not first or GATED.search(cmd[:first.start()]):  # a gated command before any target runs in the session cwd
-        dirs.append(str(Path(cwd).resolve()))
-    for hit in hits:
-        target = Path(cwd) / Path(hit.strip("\"'")).expanduser()
-        if target.is_dir():  # `cd into` in a commit message names no real folder
-            dirs.append(str(target.resolve()))
-    if len(set(dirs)) > 1:
+    resolved = not any(re.search(r"[$`*?\[{]|^[\"']?(-|~\w)", h) for h in TARGET_DIR.findall(cmd))
+    real = []  # (offset, folder) of the targets that exist; `cd into` in a commit message names no real folder
+    for m in TARGET_DIR.finditer(cmd):
+        target = Path(cwd) / Path(m.group(1).strip("\"'")).expanduser()
+        if target.is_dir():
+            real.append((m.start(), str(target.resolve())))
+    dirs = [d for _, d in real]
+    if not real or GATED.search(cmd[:real[0][0]]):  # a gated command before the first real target runs in the session cwd
+        dirs.insert(0, str(Path(cwd).resolve()))
+    if len(set(dirs)) > 1 or (real and "(" in cmd):  # a subshell's cd does not change the folder of what follows
         resolved = False
     return (dirs[-1] if dirs else cwd), resolved
+
+
+def _draft_state(tokens):
+    """Whether the last draft flag of a gh pr create segment turns draft on: `--draft --draft=false` is off."""
+    on = False
+    for t in tokens:
+        if t in ("--draft", "-d") or re.fullmatch(r"--draft=(true|1|t|True|TRUE)", t):
+            on = True
+        elif t.startswith("--draft="):
+            on = False
+    return on
 
 
 def create_is_draft(cmd):
@@ -101,7 +112,7 @@ def create_is_draft(cmd):
             i += 1
     if not segments:  # GH_CREATE matched but the lexer found no `gh pr create`: unreadable, so not draft
         return False
-    return all(any(t in ("--draft", "-d", "--draft=true", "--draft=1") for t in seg) for seg in segments)
+    return all(_draft_state(seg) for seg in segments)
 
 
 def branch_name(cwd):
@@ -124,7 +135,8 @@ def file_hashes(cwd):
         if len(entry) < 4:
             continue
         paths.append(entry[3:])
-        if entry[0] in "RC":  # renames carry a second path
+        if entry[0] in "RC":  # renames carry a second path: the old one, now gone
+            paths.append(out[i])
             i += 1
     return {p: hashlib.sha256((root / p).read_bytes() if (root / p).is_file() else b"<gone>").hexdigest()
             for p in set(paths)}
@@ -137,7 +149,18 @@ def matches_verified(marker, cwd):
         verified = json.loads(marker.read_text())
     except ValueError:
         return False
-    return all(verified.get(p) == h for p, h in file_hashes(cwd).items())
+    if not all(verified.get(p) == h for p, h in file_hashes(cwd).items()):
+        return False
+    # `git commit` commits the index: what is staged must be what was verified, not only the file on disk
+    staged = git(cwd, "diff", "--cached", "--name-only", "--no-renames", "-z").decode().split("\0")
+    for p in filter(None, staged):
+        try:
+            blob = git(cwd, "show", f":{p}")
+        except subprocess.CalledProcessError:
+            blob = b"<gone>"  # staged deletion
+        if verified.get(p) != hashlib.sha256(blob).hexdigest():
+            return False
+    return True
 
 
 def any_active(now=None):
@@ -211,6 +234,7 @@ def hook(data):
     head = inp.get("head") or ""
     if not isinstance(head, str):
         raise TypeError("head must be a string")  # the outer handler denies while a ticket is armed
+    head = head.split(":", 1)[-1]  # `owner:branch` form
     if branch.startswith("inject/") or head.startswith("inject/"):
         pushing = action == "create" or (
             tool == "Bash" and PUSH_OR_PR.search(inp.get("command", "")))
@@ -225,9 +249,14 @@ def hook(data):
             deny("ios-orchestration: merging is never done by the agent.")
         if "draft" in inp and inp["draft"] is not True:
             deny("ios-orchestration: marking a PR ready is never done by the agent.")
-    key = (ticket_key(head) if action == "create" else None) or ticket_key(branch)
-    if not key or not is_active(key):
+    keys = {k for k in (ticket_key(head) if action == "create" else None, ticket_key(branch)) if k}
+    armed = sorted(k for k in keys if is_active(k))
+    if not armed:
         return
+    if len(keys) > 1:
+        deny(f"ios-orchestration: the PR head and the session branch name different tickets ({', '.join(sorted(keys))}) "
+             "and one is armed. Run it from the ticket's own checkout.")
+    key = armed[0]
     st = state_dir()
     marker = st / "verified" / key
     verified = marker.exists()
