@@ -1,0 +1,21 @@
+scripts/tests/test_gate.py
+  s_2b491ad15a05f7::t_5f770615e7ee1c 174-176,193
+scripts/ticket_gate.py
+  s_2b491ad15a05f7::t_1aa2e1c44c8b00 135-140,153-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "b7f064e60aa355ec62275df8a873282f0a330e28",
+  "prompts": {},
+  "sessions": {
+    "s_2b491ad15a05f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "26ea5b6e-8c35-474f-9412-b9043c1ef711",
+        "model": "unknown"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
