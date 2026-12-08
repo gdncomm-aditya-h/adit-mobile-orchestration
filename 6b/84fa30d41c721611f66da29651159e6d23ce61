@@ -1,0 +1,23 @@
+scripts/tests/test_gate.py
+  s_2b491ad15a05f7::t_a3d5a9f3ebb645 63-64,73-79,81-82
+scripts/ticket_gate.py
+  s_2b491ad15a05f7::t_d712ca7703b1fe 10,46
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_2b491ad15a05f7::t_32043ee48fe8b2 78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "6b84fa30d41c721611f66da29651159e6d23ce61",
+  "prompts": {},
+  "sessions": {
+    "s_2b491ad15a05f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "26ea5b6e-8c35-474f-9412-b9043c1ef711",
+        "model": "unknown"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
