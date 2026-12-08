@@ -1,0 +1,40 @@
+skills/ios-orchestration-audit-changes/SKILL.md
+  s_2b491ad15a05f7::t_b3a23edabddb0c 32
+scripts/ticket_gate.py
+  s_2b491ad15a05f7::t_b3a23edabddb0c 48-51,54-55,60,126-128,143-147,158,160-164,169,187-195,387-388
+  s_2b491ad15a05f7::t_031df2b6127bd3 129-131,140-142
+  s_2b491ad15a05f7::t_7e8853cced6930 148-150,155-157
+  s_2b491ad15a05f7::t_013d4a779ed3c2 159
+  s_2b491ad15a05f7::t_2e9b3807eff1bd 385-386
+  s_2b491ad15a05f7::t_6a504317c6f234 10,46,132-139,151-154,261-264
+scripts/ticket_slots.py
+  s_2b491ad15a05f7::t_b3a23edabddb0c 185,188-189,203-204
+scripts/tests/test_gate.py
+  s_2b491ad15a05f7::t_b3a23edabddb0c 60-77,163-169,175-186,188,191-204
+  s_2b491ad15a05f7::t_83eedc5762eeda 170-174
+  s_2b491ad15a05f7::t_b5be15c1f8683e 187
+  s_2b491ad15a05f7::t_f7c166a752d84f 189-190
+  s_2b491ad15a05f7::t_77abc9b147b653 205
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_2b491ad15a05f7::t_b3a23edabddb0c 71
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_2b491ad15a05f7::t_b3a23edabddb0c 78
+scripts/tests/test_slots.py
+  s_2b491ad15a05f7::t_b3a23edabddb0c 142-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "6609037940c9bac4c4c99aa5791584764e931dc7",
+  "prompts": {},
+  "sessions": {
+    "s_2b491ad15a05f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "26ea5b6e-8c35-474f-9412-b9043c1ef711",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
