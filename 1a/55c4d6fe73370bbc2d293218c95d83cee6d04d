@@ -1,0 +1,53 @@
+docs/superpowers/plans/2026-12-08-stale-slot-recovery.md
+  s_80df9b40553b66::t_2476b5986924d7 1-145
+docs/DESIGN.md
+  s_80df9b40553b66::t_7c8d790d395f8e 37
+docs/troubleshooting.md
+  s_80df9b40553b66::t_7c8d790d395f8e 15-16
+scripts/slot_health.py
+  s_80df9b40553b66::t_55bb1647c9074b 24
+assets/ticket-to-pr-workflow.svg
+  s_80df9b40553b66::t_7c8d790d395f8e 1,36,46-47,53-54,75,344,347-348,351-376
+docs/ticket-flow.md
+  s_80df9b40553b66::t_7c8d790d395f8e 69,103,109
+scripts/ticket_slots.py
+  s_80df9b40553b66::t_55bb1647c9074b 5-6,22-27,37,101-105,129-201,363,396-401,439,443,456-461
+.claude-plugin/plugin.json
+  s_80df9b40553b66::t_7c8d790d395f8e 3
+README.md
+  s_80df9b40553b66::t_7c8d790d395f8e 40,119-121,134,142-143
+tools/build_flow_diagram.py
+  s_80df9b40553b66::t_7c8d790d395f8e 153-154
+docs/slot-cleanup-flow.html
+  s_80df9b40553b66::t_12af8c8205639b 1-169
+skills/ios-orchestration-wrap-up/SKILL.md
+  s_80df9b40553b66::t_55bb1647c9074b 11,26
+VERSION
+  s_80df9b40553b66::t_7c8d790d395f8e 1
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_80df9b40553b66::t_55bb1647c9074b 42-45
+docs/superpowers/specs/2026-12-08-stale-slot-recovery-design.md
+  s_80df9b40553b66::t_cfa92be7161472 1-93
+skills/ios-orchestration-ticket-status/SKILL.md
+  s_80df9b40553b66::t_55bb1647c9074b 18
+scripts/tests/test_slots.py
+  s_80df9b40553b66::t_55bb1647c9074b 168-300
+CHANGELOG.md
+  s_80df9b40553b66::t_7c8d790d395f8e 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "1a55c4d6fe73370bbc2d293218c95d83cee6d04d",
+  "prompts": {},
+  "sessions": {
+    "s_80df9b40553b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb785aa2-7e59-437b-a06c-d1c3ef7154ff",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
