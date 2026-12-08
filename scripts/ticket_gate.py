@@ -7,7 +7,7 @@ CLI:  ticket_gate.py mark-active|mark-verified|clear <KEY>   (run inside the tic
 Hook: reads the tool call as JSON on stdin. It acts only when <state>/active/<KEY> exists and is younger
 than 7 days for the ticket key found in the current git branch name. Any other branch or session is untouched.
 
-mark-verified refuses unless record-review ran on the current files (a new TestForge macro file directly under macros/ or TestForgeMacros/ may be added after it) and found no High or Critical security finding.
+mark-verified refuses unless record-review ran on the current files (a new TestForge macro file directly under a macros/ or TestForgeMacros/ folder inside BlibliMobile-iOS/ may be added after it) and found no High or Critical security finding.
 While active:
   - git commit / git push / gh pr create need a `verified` marker for <KEY>.
   - git commit also needs every changed file to match the hash recorded for it at mark-verified, so the verified
@@ -43,7 +43,7 @@ from pathlib import Path
 
 TTL_SECONDS = 7 * 24 * 3600
 KEY_RE = re.compile(r"[A-Z]+-\d+")
-MACRO_RE = re.compile(r"(?:^|/)(?:macros|TestForgeMacros)/[^/]+$")  # TestForge writes these after the review, during verify
+MACRO_RE = re.compile(r"^BlibliMobile-iOS/(?:.+/)?(?:macros|TestForgeMacros)/[^/]+$")  # TestForge writes these after the review, during verify
 GIT = r"\bgit\b(?:\s+-C\s+\S+)?\s+"
 PUSH_OR_PR = re.compile(GIT + r"push\b|\bgh\s+pr\s+(create|ready)\b|\bgh\s+api\b[^;&|]*/pulls(?![\w/-])")
 API_PR_CREATE = re.compile(r"\bgh\s+api\b(?=[^;&|]*/pulls(?![\w/-]))"

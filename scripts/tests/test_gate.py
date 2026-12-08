@@ -60,8 +60,8 @@ class GateTest(unittest.TestCase):
     def test_macro_files_added_after_the_review_do_not_block_mark_verified(self):
         self.cli("mark-active", "IOS-1")
         self.cli("record-review", "IOS-1", "0")
-        (self.repo / "macros").mkdir()
-        (self.repo / "macros" / "m1.json").write_text("{}\n")
+        (self.repo / "BlibliMobile-iOS" / "Sub" / "macros").mkdir(parents=True)
+        (self.repo / "BlibliMobile-iOS" / "Sub" / "macros" / "m1.json").write_text("{}\n")
         self.assertEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
         self.cli("clear", "IOS-1")
         self.cli("mark-active", "IOS-1")
@@ -70,9 +70,16 @@ class GateTest(unittest.TestCase):
         self.assertNotEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
         self.cli("clear", "IOS-1")
         self.cli("mark-active", "IOS-1")
-        (self.repo / "macros" / "m2.json").write_text("{}\n")
+        (self.repo / "BlibliMobile-iOS" / "Sub" / "macros" / "m2.json").write_text("{}\n")
         self.cli("record-review", "IOS-1", "0")
-        (self.repo / "macros" / "m2.json").write_text("changed\n")  # an edit to a reviewed macro is not exempt
+        (self.repo / "BlibliMobile-iOS" / "Sub" / "macros" / "m2.json").write_text("changed\n")  # an edit to a reviewed macro is not exempt
+        self.assertNotEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
+
+    def test_macro_exemption_is_anchored_to_the_app_folder(self):
+        self.cli("mark-active", "IOS-1")
+        self.cli("record-review", "IOS-1", "0")
+        (self.repo / "macros").mkdir()
+        (self.repo / "macros" / "m.json").write_text("{}\n")  # a macros/ folder elsewhere is not exempt
         self.assertNotEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
 
     def test_record_review_needs_counts(self):
