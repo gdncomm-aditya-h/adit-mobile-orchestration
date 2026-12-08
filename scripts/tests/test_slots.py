@@ -165,6 +165,139 @@ class PoolTest(unittest.TestCase):
         self.assertIn("scratch.txt", r.stderr)
         self.assertTrue((Path(first["worktree"]) / "scratch.txt").exists())
 
+    def acquire_slot(self, repo, key="IOS-1"):
+        out = json.loads(self.run_slots(repo, "acquire", key, "--type", "improvement", "--base", "develop",
+                                        "--prefix", "jane").stdout)
+        return Path(out["worktree"])
+
+    def wgit(self, wt, *args):
+        return git(wt, *args, e=env(self.home))
+
+    def state(self, repo):
+        return json.loads(self.run_slots(repo, "state").stdout)
+
+    def test_state_lists_dirty_slot(self):
+        repo = self.app_repo()
+        wt = self.acquire_slot(repo)
+        pbx = wt / "App.xcodeproj/project.pbxproj"
+        pbx.write_text(pbx.read_text() + "y\n")
+        (wt / "new.txt").write_text("n\n")
+        (wt / ".jira-context").mkdir(exist_ok=True)
+        (wt / ".jira-context/x.md").write_text("ctx\n")
+        [s] = self.state(repo)
+        self.assertEqual((s["slot"], s["claimed_by"], s["ticket"]), ("a", "IOS-1", "IOS-1"))
+        self.assertEqual(s["branch"], "jane/improvement/IOS-1")
+        self.assertEqual((s["modified"], s["untracked"]), (["App.xcodeproj/project.pbxproj"], ["new.txt"]))
+        self.assertTrue(s["dirty"])
+        self.assertFalse(s["merged"])
+        self.assertIn("init", s["last_commit"])
+
+    def test_state_free_dirty_detached_slot(self):
+        repo = self.app_repo()
+        wt = self.acquire_slot(repo)
+        (wt / "new.txt").write_text("n\n")
+        self.wgit(wt, "switch", "--detach")
+        st = wt.parent / ".slots"
+        (st / "a.json").unlink()
+        (st / "a.lock").rmdir()
+        [s] = self.state(repo)
+        self.assertEqual((s["claimed_by"], s["branch"], s["ticket"], s["dirty"]), (None, None, None, True))
+
+    def test_state_merged_when_upstream_gone(self):
+        repo = self.app_repo()
+        wt = self.acquire_slot(repo)
+        branch = "jane/improvement/IOS-1"
+        self.assertFalse(self.state(repo)[0]["merged"])
+        self.wgit(wt, "push", "-q", "-u", "origin", branch)
+        self.wgit(repo, "push", "-q", "origin", "--delete", branch)
+        self.wgit(wt, "fetch", "-q", "--prune")
+        self.assertTrue(self.state(repo)[0]["merged"])
+
+    def dirty_slot(self):
+        repo = self.app_repo()
+        wt = self.acquire_slot(repo)
+        pbx = wt / "App.xcodeproj/project.pbxproj"
+        pbx.write_text(pbx.read_text() + "y\n")
+        (wt / "new.txt").write_text("n\n")
+        return repo, wt
+
+    def release(self, repo, target, action, check=True):
+        return self.run_slots(repo, "release", target, "--dirty-action", action, check=check)
+
+    def clean_detached(self, wt):
+        self.assertEqual(self.wgit(wt, "status", "--porcelain"), "")
+        self.assertEqual(self.wgit(wt, "branch", "--show-current"), "")
+
+    def test_release_stash_leaves_slot_clean_and_detached(self):
+        repo, wt = self.dirty_slot()
+        self.release(repo, "IOS-1", "stash")
+        self.clean_detached(wt)
+        self.assertIn("IOS-1", self.wgit(wt, "stash", "list"))
+        self.assertIn("new.txt", self.wgit(wt, "show", "--name-only", "--format=", "stash@{0}^3"))
+
+    def test_release_commit_keeps_work_on_branch(self):
+        repo, wt = self.dirty_slot()
+        self.release(repo, "IOS-1", "commit")
+        self.clean_detached(wt)
+        self.assertTrue(self.wgit(wt, "log", "-1", "--format=%s", "jane/improvement/IOS-1").startswith("wip: IOS-1"))
+
+    def test_release_commit_refuses_detached_head(self):
+        repo, wt = self.dirty_slot()
+        self.wgit(wt, "switch", "--detach")
+        r = self.release(repo, "a", "commit", check=False)
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("new.txt", self.wgit(wt, "status", "--porcelain"))
+
+    def test_release_push_failure_does_not_detach(self):
+        repo, wt = self.dirty_slot()
+        self.wgit(wt, "remote", "set-url", "--push", "origin", str(self.work / "nowhere.git"))
+        r = self.release(repo, "IOS-1", "push", check=False)
+        self.assertEqual(r.returncode, 4)
+        self.assertEqual(self.wgit(wt, "branch", "--show-current"), "jane/improvement/IOS-1")
+
+    def test_release_discard_saves_patch_then_cleans(self):
+        repo, wt = self.dirty_slot()
+        self.release(repo, "IOS-1", "discard")
+        self.clean_detached(wt)
+        [patch] = list((wt.parent / ".jira-archive").glob("slot-a-*.patch"))
+        text = patch.read_text()
+        self.assertIn("project.pbxproj", text)
+        self.assertIn("new.txt", text)
+        self.wgit(wt, "apply", "--check", str(patch))
+
+    def test_release_discard_keeps_ignored_paths(self):
+        repo, wt = self.dirty_slot()
+        exclude = Path(self.wgit(wt, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        exclude.write_text(exclude.read_text() + "DerivedData/\n")
+        (wt / "DerivedData").mkdir()
+        (wt / "DerivedData/keep.txt").write_text("warm\n")
+        (wt / ".jira-context").mkdir()
+        (wt / ".jira-context/x.txt").write_text("ctx\n")
+        self.release(repo, "IOS-1", "discard")
+        self.assertTrue((wt / "DerivedData/keep.txt").exists())
+        self.assertTrue((wt / ".jira-context/x.txt").exists())
+
+    def test_release_discard_aborts_when_patch_unwritable(self):
+        repo, wt = self.dirty_slot()
+        (wt.parent / ".jira-archive").write_text("not a folder\n")
+        r = self.release(repo, "IOS-1", "discard", check=False)
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("new.txt", self.wgit(wt, "status", "--porcelain"))
+
+    def test_release_free_dirty_slot_by_letter(self):
+        repo, wt = self.dirty_slot()
+        st = wt.parent / ".slots"
+        (st / "a.json").unlink()
+        (st / "a.lock").rmdir()
+        self.release(repo, "a", "discard")
+        self.clean_detached(wt)
+
+    def test_release_default_keep_unchanged(self):
+        repo, wt = self.dirty_slot()
+        self.run_slots(repo, "release", "IOS-1")
+        self.assertIn("new.txt", self.wgit(wt, "status", "--porcelain"))
+        self.assertFalse((wt.parent / ".slots/a.lock").exists())
+
     def test_package_repo_gets_plain_worktree_removed_on_release(self):
         repo = make_repo(self.work, "blue-utils", branch="master", files={"Package.swift": 'Package(name: "U")'})
         git(repo, "config", "url." + str(self.work / "blue-utils-origin.git") + ".insteadOf",

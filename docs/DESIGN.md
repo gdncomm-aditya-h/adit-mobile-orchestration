@@ -34,6 +34,7 @@ The first version of this repo was an installer (nine `adit-workflow-*` skills, 
 
 - The flow targets the iOS team only, and any iOS repo they use. The default is `gdncomm/BlibliIOSApp`, and any `owner/repo` is accepted and checked.
 - Slots are per repo and only for app repos. A package repo gets one plain worktree per ticket.
+- A dirty slot is never discarded without a saved patch. Wrap-up clears it after the merge check. When `acquire` is blocked the engineer picks the action, and a script never chooses one.
 - If nothing can be built, the gate waits for a written override reason, and the PR is labeled `build-unverified`.
 - An SDK change can optionally be tested inside the latest `develop` of `BlibliIOSApp`. The tool only reports compile errors and never fixes app code.
 - The terminal is the baseline and the desktop app is the enhancement. The flow detects which one it is in and records a manual run where a tool is missing.

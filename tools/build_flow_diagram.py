@@ -150,8 +150,8 @@ ITEMS = [
          chips=[("own", P + "pr-watch"), ("tool", "pr_watch.sh"), ("own", P + "reply-pr-comments")],
          note="Never merges, never marks ready. Gives up after 8 hours."),
     dict(id="wrap", kind="node", title="After the merge: wrap-up",
-         sub="Bug to Code Review, other types to Dev Testing. Clears the gate, releases the slot, archives the plan.",
-         chips=[("own", P + "wrap-up"), ("tool", "Jira transitionJiraIssue")]),
+         sub="Bug to Code Review, other types to Dev Testing. Clears the gate, releases the slot (leftover changes cleared after a saved patch), archives the plan.",
+         chips=[("own", P + "wrap-up"), ("tool", "ticket_slots.py release --dirty-action"), ("tool", "Jira transitionJiraIssue")]),
     dict(id="done", kind="node", title="Done: final report",
          sub="PR URL, result table, needs manual run items, assumptions.", chips=[]),
 ]

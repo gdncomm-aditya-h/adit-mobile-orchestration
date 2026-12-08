@@ -12,8 +12,8 @@ Start with `/ios-orchestration-flow-doctor`. The other skills also run a quiet p
 | `git merge` or `rebase` is denied during a ticket | The command does not name a remote branch | Use `git merge origin/<base>` or `git rebase origin/<base>` to sync, or `--continue` and `--abort` |
 | The gate stays armed for an abandoned ticket | The marker was never cleared | `ticket_gate.py clear <KEY>`. A marker also expires by itself after seven days |
 | The Jira ticket was not moved | No transition to `In Development` or `In Progress` was available, or the move failed twice | Read the `not moved` line. Move it by hand, the run does not stop for this |
-| `ticket_slots.py` exits with code 3 | Every slot of this repo is busy | `/ios-orchestration-ticket-status`, then finish or release a ticket |
-| `ticket_slots.py` exits with code 4 | A slot has uncommitted changes, or the repo layout is unknown | Read the reason on stderr. For an unknown layout run `/ios-orchestration-flow-config` and set the profile. Never discard changes without checking them |
+| `ticket_slots.py` exits with code 3 | Every slot of this repo is busy | `/ios-orchestration-ticket-status`, then finish the ticket, or let Claude release the oldest slot after you confirm |
+| `ticket_slots.py` exits with code 4 | A slot has uncommitted changes, or the repo layout is unknown | Run `ticket_slots.py state` to see the changes per slot. Claude asks you to stash, commit, commit and push or clear one, then retries. A cleared slot's patch is in `<pool>/.jira-archive`. For an unknown layout run `/ios-orchestration-flow-config` and set the profile |
 | A crashed session still holds a slot | The slot lock is only freed by `release` | `ticket_slots.py --repo <owner/repo> release <KEY or slot letter>` |
 | The skill stops at login | The test-account file is missing or has placeholders | Fill in `~/.claude/ios-ticket-flow/uatb-account.json` |
 | A plugin is reported missing | `mobileapps-foundation` is not installed | Run `/ios-orchestration-setup`. It asks per plugin and installs after a yes |

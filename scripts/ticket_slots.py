@@ -2,7 +2,8 @@
 """Ticket worktrees for the iOS repos, one pool per repo.
 
   ticket_slots.py acquire <KEY> --type <type> --base <branch> --prefix <branch prefix> [--branch <name>]
-  ticket_slots.py release <KEY|slot-letter>
+  ticket_slots.py release <KEY|slot-letter> [--dirty-action keep|stash|commit|push|discard]
+  ticket_slots.py state           JSON list of the slots: branch, ticket, merged, last commit, changed files
   ticket_slots.py packages <KEY>  re-check the Swift packages of the ticket's slot (download only when they changed)
   ticket_slots.py status
   ticket_slots.py pool-dir        print this repo's worktree pool folder
@@ -18,7 +19,12 @@ acquire prints one JSON object on stdout: kind, worktree, branch, reused and, fo
 Exit codes: 0 ok, 3 every slot busy (table on stderr), 4 setup failed (reason on stderr; the slot is released).
 
 Pool folder: <main checkout parent>/worktrees/<repo>/. BlibliIOSApp keeps using the older <parent>/worktrees/ when a
-slot already lives there, so existing warm builds are not lost. State: <pool>/.slots/. Never runs git clean/reset/stash.
+slot already lives there, so existing warm builds are not lost. State: <pool>/.slots/.
+Runs git stash, commit, push, reset and clean only through `release --dirty-action`; `discard` saves a patch to
+<pool>/.jira-archive first and never touches ignored paths (DerivedData, SwiftPackages, .jira-context). The default,
+`keep`, leaves a dirty slot as it is. `acquire` never discards.
+
+`state` calls a branch merged when its upstream is gone (squash merges) or its tip is strictly behind origin/HEAD.
 
 shortcut: a lock is only freed by `release`; a crashed session keeps its slot until `release <KEY>` or
 `release <letter>`. `status` shows each slot's age.
@@ -28,6 +34,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +98,11 @@ def slot_letters(count):
     return LETTERS[:count]
 
 
+def ticket_from_branch(branch):
+    m = re.fullmatch(r"[A-Z]+-\d+", branch.rsplit("/", 1)[-1])
+    return m.group(0) if m else None
+
+
 def info(st, slot):
     try:
         return json.loads((st / f"{slot}.json").read_text())
@@ -112,6 +124,79 @@ def status_text(st, letters):
             rows.append(f"slot-{s}: free" if not (st / f"{s}.lock").exists() else f"slot-{s}: claiming")
     busy = sum(1 for s in letters if (st / f"{s}.lock").exists())
     return f"{busy}/{len(letters)} slots busy\n" + "\n".join(rows)
+
+
+def changes(wt):
+    """(modified, untracked) paths of a worktree. `.jira-context/` is excluded by git already."""
+    out = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=wt, capture_output=True,
+                         text=True).stdout
+    mod, untracked = [], []
+    for line in out.splitlines():
+        (untracked if line.startswith("??") else mod).append(line[3:])
+    return mod, untracked
+
+
+def is_merged(wt, branch):
+    if not branch:
+        return False
+    track = run("git", "for-each-ref", "--format=%(upstream:track)", f"refs/heads/{branch}", cwd=wt, check=False)
+    if track == "[gone]":
+        return True
+    tip = run("git", "rev-parse", branch, cwd=wt, check=False)
+    head = run("git", "rev-parse", "origin/HEAD", cwd=wt, check=False)
+    return bool(tip and head and tip != head
+                and subprocess.run(["git", "merge-base", "--is-ancestor", tip, head], cwd=wt).returncode == 0)
+
+
+def slot_states(main, pool, st, letters):
+    out = []
+    for s in letters:
+        wt = pool / f"slot-{s}"
+        if not wt.exists():
+            continue
+        claim = info(st, s)
+        branch = run("git", "branch", "--show-current", cwd=wt) or None
+        mod, untracked = changes(wt)
+        out.append({"slot": s, "claimed_by": claim["key"] if claim else None, "branch": branch,
+                    "ticket": (claim["key"] if claim else None) or (ticket_from_branch(branch) if branch else None),
+                    "merged": is_merged(wt, branch), "last_commit": run("git", "log", "-1", "--format=%h %s", cwd=wt),
+                    "modified": mod, "untracked": untracked, "dirty": bool(mod or untracked)})
+    return out
+
+
+def dirty_action(wt, pool, slot, key, action):
+    """Deal with the uncommitted changes of a slot. Raises Fail and leaves the slot as it was (a local commit stays
+    when only the push fails). Returns a one-line message."""
+    branch = run("git", "branch", "--show-current", cwd=wt) or None
+    label = f"slot-{slot} {key or '-'} {branch or 'detached'}"
+    if action == "stash":
+        run("git", "stash", "push", "-u", "-m", label, cwd=wt)
+        return f"stashed: {label}"
+    if action in ("commit", "push"):
+        if not branch:
+            raise Fail(f"{label}: detached HEAD, there is no branch to commit to")
+        run("git", "add", "-A", cwd=wt)
+        run("git", "commit", "-m", f"wip: {key or branch} leftover from slot-{slot}", cwd=wt)
+        if action == "push":
+            run("git", "push", "-u", "origin", branch, cwd=wt)
+        return f"{'pushed' if action == 'push' else 'committed'}: {label}"
+    arch = pool / ".jira-archive"
+    patch = arch / f"slot-{slot}-{datetime.date.today()}.patch"
+    run("git", "add", "-A", cwd=wt)
+    try:
+        arch.mkdir(exist_ok=True)
+        if patch.exists():
+            patch = patch.with_suffix(time.strftime(".%H%M%S.patch"))
+        diff = subprocess.run(["git", "diff", "--cached", "--binary", "HEAD"], cwd=wt, capture_output=True).stdout
+        if not diff:
+            raise Fail(f"{label}: the patch would be empty, nothing discarded")
+        patch.write_bytes(diff)
+    except (OSError, Fail) as e:
+        run("git", "reset", "-q", cwd=wt, check=False)
+        raise Fail(f"cannot save the patch, nothing discarded: {e}")
+    run("git", "reset", "--hard", cwd=wt)
+    run("git", "clean", "-fd", cwd=wt)
+    return f"discarded {label}, patch saved to {patch}"
 
 
 def free(st, slot):
@@ -275,7 +360,7 @@ def acquire(args):
                 free(st, s)
             errors.append(str(e))
     if errors:
-        print("acquire failed:\n" + "\n".join(errors), file=sys.stderr)
+        print("acquire failed:\n" + "\n".join(errors) + "\nrun: ticket_slots.py state", file=sys.stderr)
         sys.exit(4)
     print(status_text(st, letters), file=sys.stderr)
     sys.exit(3)
@@ -308,7 +393,12 @@ def release(args):
         arch.mkdir(exist_ok=True)
         for f in ctx.glob("*.md"):
             shutil.move(f, arch / f"{f.stem}-{datetime.date.today()}.md")
-    if wt.exists() and not run("git", "status", "--porcelain", cwd=wt):
+    mod, untracked = changes(wt) if wt.exists() else ([], [])
+    if (mod or untracked) and args.dirty_action != "keep":
+        claim = info(st, slot)
+        print(dirty_action(wt, pool, slot, claim["key"] if claim else None, args.dirty_action))
+        run("git", "switch", "--detach", cwd=wt)
+    elif wt.exists() and not (mod or untracked):
         run("git", "switch", "--detach", cwd=wt, check=False)  # frees the branch for a later re-acquire
     free(st, slot)
     print(f"released slot-{slot}")
@@ -346,9 +436,11 @@ def main():
     a.add_argument("--branch")
     r = sub.add_parser("release")
     r.add_argument("target")
+    r.add_argument("--dirty-action", choices=["keep", "stash", "commit", "push", "discard"], default="keep")
     k = sub.add_parser("packages")
     k.add_argument("key")
     sub.add_parser("status")
+    sub.add_parser("state")
     sub.add_parser("pool-dir")
     args = p.parse_args()
     try:
@@ -361,6 +453,12 @@ def main():
         elif args.cmd == "pool-dir":
             root = Path(run("git", "rev-parse", "--show-toplevel"))
             print(pool_dirs(args.repo or repo_slug(root), root)[1])
+        elif args.cmd == "state":
+            root = Path(run("git", "rev-parse", "--show-toplevel"))
+            repo = args.repo or repo_slug(root)
+            main, pool, st = pool_dirs(repo, root)
+            print(json.dumps(slot_states(main, pool, st, slot_letters(flowconfig.slots_for(flowconfig.load(), repo, "app"))),
+                             indent=2))
         else:
             root = Path(run("git", "rev-parse", "--show-toplevel"))
             repo = args.repo or repo_slug(root)

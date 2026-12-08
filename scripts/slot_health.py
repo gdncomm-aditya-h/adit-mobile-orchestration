@@ -6,7 +6,6 @@
 import argparse
 import hashlib
 import json
-import re
 import subprocess
 import sys
 import time
@@ -22,9 +21,7 @@ COLS = ["Slot", "Status", "Ticket", "Branch", "Last used", "Last built",
         "DerivedData", "Packages", "Git", "Simulator"]
 
 
-def ticket_from_branch(branch):
-    m = re.fullmatch(r"[A-Z]+-\d+", branch.rsplit("/", 1)[-1])
-    return m.group(0) if m else None
+ticket_from_branch = ticket_slots.ticket_from_branch
 
 
 def classify(has_lock, claim, now, stale_hours=STALE_HOURS):

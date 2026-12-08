@@ -66,7 +66,7 @@ For an app repo Claude takes a slot with `ticket_slots.py acquire`. `BlibliIOSAp
 
 The slots are named `slot-a` to `slot-d` and live on after release, with their DerivedData, packages and simulator, so the next ticket starts warm and builds incrementally. The README section [Slots, warm start and incremental builds](../README.md#slots-warm-start-and-incremental-builds) has the full lifecycle. The Swift packages are downloaded for you when they changed, retried once, and never asked about. See [Swift packages, sub-agents and plugin prerequisites](../README.md#swift-packages-sub-agents-and-plugin-prerequisites).
 
-A package repo gets one plain worktree per ticket, with no simulator. If every slot is busy, Claude stops and shows you which tickets hold them.
+A package repo gets one plain worktree per ticket, with no simulator. If every slot is busy or dirty, Claude stops and asks you. For a dirty slot it shows the branch, the ticket and the changed files, and you pick stash, commit, commit and push, clear or something else. For a locked slot it offers to release the oldest one. See the [slot cleanup flow](slot-cleanup-flow.html).
 
 `enrich-plan` then saves the approved plan and turns the gate on for this ticket. In an app repo, Claude then runs the unit tests of the modules the plan names, on the unchanged code, and saves their coverage and test results as the baseline for `verify-ticket`. If that run fails, the ticket has no baseline and the run goes on.
 
@@ -100,13 +100,13 @@ After the release, `ticket-to-pr` starts `pr-watch` in the background. A shell s
 
 ### 10. After the merge
 
-`wrap-up` runs when the watcher reports a merge. It checks the PR is really merged, then moves the ticket to Code Review for a Bug or Dev Testing for any other type, clears the gate, releases the slot if it is still held, and archives the saved plan.
+`wrap-up` runs when the watcher reports a merge. It checks the PR is really merged, then moves the ticket to Code Review for a Bug or Dev Testing for any other type, clears the gate, releases the slot if it is still held and clears leftover changes in it after saving a patch, and archives the saved plan.
 
 ## What stops the run
 
 Claude stops and asks you when any of these happen:
 
-- the pool of slots is full, or a slot has uncommitted changes
+- every slot is busy or dirty and you do not choose what to do with one
 - the simulator login fails, or the app crashes twice in a row
 - lint, build or tests still fail after two fix rounds, or no build is possible and there is no override reason yet
 - the Swift packages still fail to download after the automatic retry

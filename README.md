@@ -37,7 +37,7 @@ Start it with `/ios-orchestration-ticket-to-pr IOS-123`. It always asks which re
 | `rank-my-tickets` | Ranks your open tickets from easiest to hardest. Read-only. |
 | `ticket-status` | Shows the armed gates and the worktree slot table. Read-only. |
 | `pr-watch` | Babysits the draft PR with a background script (`gh` and `jq`, no model cost while it polls). It wakes the session on merged, closed, conflicts, CI failure, unresolved comments or marked ready, and routes each one. `ticket-to-pr` starts it. |
-| `wrap-up` | After the merge: moves the Jira ticket (Bug to Code Review, other types to Dev Testing), releases the slot, clears the gate and archives the plan. |
+| `wrap-up` | After the merge: moves the Jira ticket (Bug to Code Review, other types to Dev Testing), releases the slot (leftover changes are cleared after a saved patch), clears the gate and archives the plan. |
 | `publish-doc` | Puts the ticket context, the plan and the test cases into one Confluence page for QA and links it on the ticket. It asks before publishing, and `ticket-to-pr --doc` runs it. |
 | `flow-config` | Shows or changes the saved repo, branch prefix, Jira project, slot counts and repo profile. |
 | `flow-doctor` | Full check of tools, `gh` login, Xcode, simulator runtime, settings and which optional tools this client has. The other skills run a quiet cached version of it first. It also lists the plugins the flow calls, read-only. |
@@ -116,7 +116,9 @@ flowchart TD
     B -- yes --> R["Resume that slot, keep the branch and your edits"]
     B -- no --> C["Claim the first free slot in a, b, c, d (atomic lock)"]
     C --> D{"Free slot found?"}
-    D -- "no, all busy" --> S["Stop and show which tickets hold the slots"]
+    D -- "no, all busy or dirty" --> S["Show the slots and ask the engineer"]
+    S --> T["Stash, commit, commit and push or clear the dirty slot (clear saves a patch first), or release a locked one"]
+    T --> C
     D -- yes --> E{"Does the slot have uncommitted changes?"}
     E -- yes --> F["Leave it untouched, try the next slot"]
     F --> D
@@ -129,7 +131,7 @@ flowchart TD
     J --> L["Find or create the simulator named slot-x"]
     K --> L
     L --> M["Implement and verify: incremental build in the slot's DerivedData"]
-    M --> N["release: archive the plan, detach HEAD if clean, free the lock"]
+    M --> N["release: archive the plan, detach HEAD if clean, free the lock. After a merge, wrap-up also clears leftover changes after saving a patch"]
     N --> O["DerivedData, packages and simulator stay, so the next ticket starts warm"]
 ```
 
@@ -137,7 +139,8 @@ What to know:
 
 - A slot is held from `acquire` until `release`. The flow releases it when the draft PR exists, and `wrap-up` releases it again if it is still held. A crashed session keeps its slot until you run `ticket_slots.py release <KEY or slot letter>`.
 - Starting the same ticket again goes back to the slot that holds it, so a resumed ticket keeps its branch and edits.
-- The helper never runs `git clean`, `git reset` or `git stash`. Do not run `git clean -fdx` in a slot yourself, because it deletes the warm build and the next ticket starts cold.
+- The helper changes a dirty slot only through `release --dirty-action stash|commit|push|discard`. `acquire` never does. `discard` saves a patch to `<pool>/.jira-archive` first (undo it with `git apply <patch>`), and it never deletes `DerivedData` or the packages. Do not run `git clean -fdx` in a slot yourself, because it deletes the warm build and the next ticket starts cold.
+- `wrap-up` clears leftover changes in the ticket's slot after it has confirmed the PR is merged. When `acquire` finds every slot busy or dirty, Claude shows the slot with the fewest changes and asks you what to do. See the [slot cleanup flow](docs/slot-cleanup-flow.html).
 - A slot with uncommitted changes is skipped, never reset. If every slot is busy or dirty the flow stops and shows the table. `/ios-orchestration-ticket-status` shows the same table at any time.
 - A warm slot is not always a fast one. If the base branch moved a lot, or `SwiftPackageList.txt`, `Podfile.lock` or `Package.resolved` changed, the packages are downloaded again and more of the app recompiles. You never run the download yourself, see [Swift packages, sub-agents and plugin prerequisites](#swift-packages-sub-agents-and-plugin-prerequisites).
 - `sdk-inject-test` uses a warm slot too. It puts an SDK worktree into the latest `develop` on a throwaway `inject/*` branch that is always cut fresh from the base, and that branch is never pushed.

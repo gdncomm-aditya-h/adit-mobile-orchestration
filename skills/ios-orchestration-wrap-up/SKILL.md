@@ -8,7 +8,7 @@ argument-hint: <TICKET-KEY> [--repo owner/repo] [--pr <number>]
 
 Input: `$ARGUMENTS`. Scripts are in `<skill_dir>/../../scripts/` (`<skill_dir>` is the base directory shown when this skill loads). Data lives in `~/.claude/ios-ticket-flow/`.
 
-Rules: change nothing until the PR is confirmed merged. Never delete a worktree with uncommitted changes, never delete DerivedData by hand, never touch a ticket's comments. Report real results only.
+Rules: change nothing until the PR is confirmed merged. Never delete a worktree, never delete DerivedData by hand, never touch a ticket's comments. Report real results only.
 
 ## 1. Confirm the merge
 1. Repo = `--repo`, else the saved `defaultRepo` (`python3 <scripts>/flowconfig.py get defaultRepo`). PR = `--pr`, else the open or merged PR for the ticket's branch: `gh pr list --repo <repo> --search "<KEY>" --state all --json number,state,headRefName`.
@@ -23,7 +23,7 @@ Read the ticket with `getJiraIssue` (Atlassian MCP; `discover` if a tool is not 
 
 ## 3. Clean up
 1. `python3 <scripts>/ticket_gate.py clear <KEY>` (safe when nothing is armed).
-2. `python3 <scripts>/ticket_slots.py --repo <repo> release <KEY>`, run inside a checkout of that repo (it prints `no slot held` when the slot is already free, which is fine; it keeps the warm worktree and DerivedData of an app repo for the next ticket, and removes a clean package worktree). A slot with uncommitted changes is never discarded: name the files and let the engineer decide.
+2. `python3 <scripts>/ticket_slots.py --repo <repo> release <KEY> --dirty-action discard`, run inside a checkout of that repo (it prints `no slot held` when the slot is already free, which is fine; it keeps the warm worktree and DerivedData of an app repo for the next ticket, and removes a clean package worktree). Leftover uncommitted changes in the slot are discarded here, and only here, because step 1 confirmed the PR is merged. `discard` saves a patch to `<pool>/.jira-archive` first and never touches DerivedData or packages: put the patch path in the report. If it cannot save the patch it discards nothing: report that and name the files.
 3. Archive the plan: move `~/.claude/ios-ticket-flow/plans/<KEY>-*.md` to `~/.claude/ios-ticket-flow/plans/done/`. Leave `evidence/<KEY>/` where it is.
 
 ## 4. Report

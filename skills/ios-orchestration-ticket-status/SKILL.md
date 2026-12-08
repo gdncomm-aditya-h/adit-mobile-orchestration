@@ -15,4 +15,4 @@ Scripts are in `<skill_dir>/../../scripts/` (`<skill_dir>` is the base directory
    - A gate armed for a ticket with no slot, or older than a day.
    - `Packages: stale` means the package list changed since the last download; the next `acquire` refreshes it.
 
-Never release a slot, clear a gate, delete a worktree or touch DerivedData on your own. Do it only when the user names the ticket or slot: `python3 <scripts>/ticket_slots.py [--repo owner/repo] release <KEY|letter>` and `python3 <scripts>/ticket_gate.py clear <KEY>`. A slot with uncommitted changes is never discarded: tell the user which files are there and let them decide.
+Never release a slot, clear a gate, delete a worktree or touch DerivedData on your own. Do it only when the user names the ticket or slot: `python3 <scripts>/ticket_slots.py [--repo owner/repo] release <KEY|letter>` and `python3 <scripts>/ticket_gate.py clear <KEY>`. A slot with uncommitted changes is never cleaned on your own: run `python3 <scripts>/ticket_slots.py [--repo owner/repo] state`, tell the user which files are there, and run `release <letter> --dirty-action stash|commit|push|discard` only with the action the user picks.
