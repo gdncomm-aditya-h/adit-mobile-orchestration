@@ -1,0 +1,52 @@
+skills/ios-orchestration-audit-changes/SKILL.md
+  s_763ebf7ce20805::t_8766d9a209f10b 3,12-14,18,31-41
+docs/ticket-flow.md
+  s_763ebf7ce20805::t_a74e6a4ddbacc2 31,75
+tools/build_diagram.py
+  s_763ebf7ce20805::t_2f06fd80ca2af3 22,27-29
+tools/build_flow_diagram.py
+  s_763ebf7ce20805::t_2f06fd80ca2af3 118,120,122
+skills/ios-orchestration-setup/SKILL.md
+  s_763ebf7ce20805::t_8766d9a209f10b 3,14,20
+assets/ticket-to-pr-workflow.svg
+  s_763ebf7ce20805::t_2f06fd80ca2af3 1,36,40-41,43-48,51-54,67-75,228,230-233,239-375
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_763ebf7ce20805::t_8766d9a209f10b 63,65
+scripts/doctor.py
+  s_763ebf7ce20805::t_8766d9a209f10b 62-63,188,193
+scripts/tests/test_doctor.py
+  s_763ebf7ce20805::t_8766d9a209f10b 166-167,177,179,201
+scripts/ticket_gate.py
+  s_763ebf7ce20805::t_8766d9a209f10b 5,10,204-209,211-216,226-229,231,233,248,250,254-256,259,352
+  s_763ebf7ce20805::t_db62ab2d12ee7b 210,249,251-252
+  s_763ebf7ce20805::t_e6faa28b5b039b 346-347
+skills/ios-orchestration-flow-doctor/SKILL.md
+  s_763ebf7ce20805::t_8766d9a209f10b 13
+README.md
+  s_763ebf7ce20805::t_a74e6a4ddbacc2 32,81,152
+assets/review-gate-flow.html
+  s_763ebf7ce20805::t_3cdf8fdbdffa08 1-145
+scripts/tests/test_gate.py
+  s_763ebf7ce20805::t_db62ab2d12ee7b 64,72,80,92,102,112,247
+  s_763ebf7ce20805::t_8766d9a209f10b 29-32,43-63,126,131,140,218
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_763ebf7ce20805::t_8766d9a209f10b 78
+assets/dependency-graph.svg
+  s_763ebf7ce20805::t_2f06fd80ca2af3 95,116,122-124,126-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "6cd2806a20120dfe3951220583d97210e4b67e27",
+  "prompts": {},
+  "sessions": {
+    "s_763ebf7ce20805": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de6adbb6-97c5-4abc-98ee-c5886fef620e",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
