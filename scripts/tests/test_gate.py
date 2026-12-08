@@ -171,6 +171,9 @@ class GateTest(unittest.TestCase):
                     "gh api repos/o/r/pulls -f head=a -f 'title=-F draft=true'",
                     "gh api repos/o/r/pulls -f head=a -f draft=true",
                     "gh api repos/o/r/pulls -F draft=true -F draft=false",
+                    "gh api repos/o/r/pulls -F draft=true -f 'title=draft=false'",
+                    "gh api repos/o/r/pulls -sf draft=false -F draft=true",
+                    "gh api repos/o/r/pulls -sFdraft=false -F draft=true",
                     "gh api graphql -f query='mutation{createPullRequest(input:{draft:true}){clientMutationId}}'"):
             self.assertEqual(self.bash(cmd), "deny", cmd)
         for cmd in ("gh api repos/o/r/pulls -f head=a -f base=b -f title=t -F draft=true",
@@ -187,7 +190,7 @@ class GateTest(unittest.TestCase):
                     "git commit -m \"it's fine\"", "git commit -m '$(not run)'", "git commit -m \\`x\\`"):
             self.assertEqual(self.bash(cmd), "allow", cmd)
         for cmd in ('git commit -m "Fix `CartViewModel`"', 'git commit -m "$(cat msg.txt)"', "git commit -m `x`",
-                    "git commit -m 'x\\' ; `cmd` '", 'git commit -m "a\\\\" `cmd` "'):
+                    "git commit -m 'x\\' ; `cmd` '", "git commit -m $'x\\'`cmd`'", 'git commit -m $"x"', 'git commit -m "a\\\\" `cmd` "'):
             self.assertEqual(self.bash(cmd), "deny", cmd)
 
     def test_gate_stays_armed_on_a_detached_head_mid_rebase(self):

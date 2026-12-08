@@ -132,6 +132,12 @@ def api_create_is_draft(cmd):
         return False
     if "--input" in tokens or any(t.startswith("--input=") for t in tokens):
         return False
+    if any(v != "true" for v in re.findall(r"draft=(\w*)", cmd)):  # draft=false anywhere, even quoted, fails closed
+        return False
+    # a grouped short flag that carries f or F (-sf, -sFdraft=false) hides a field from the token scan below
+    if any(t[:1] == "-" and t[1:2] not in ("-", "f", "F") and len(t) > 2 and re.search(r"[fF]", t.split("=")[0])
+           for t in tokens):
+        return False
     drafts = []  # every draft field, read from its own token: text inside another field's value does not count
     for i, t in enumerate(tokens):
         m = re.fullmatch(r"(?:-[fF]|--field|--raw-field)=?(.*)", t)
@@ -144,6 +150,8 @@ def api_create_is_draft(cmd):
 
 def has_substitution(cmd):
     """True when cmd runs a command substitution (backtick, $(, <(, >() outside single quotes. Inside single quotes they are text."""
+    if "$'" in cmd or '$"' in cmd:  # ANSI-C and locale quoting have escape rules the scan below does not model
+        return True
     in_single = in_double = False
     i = 0
     while i < len(cmd):
