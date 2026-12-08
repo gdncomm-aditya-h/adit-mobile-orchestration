@@ -10,7 +10,7 @@ Read-only. Fix nothing; report and say what to do.
 
 The other ios-orchestration skills already run a quiet, cached preflight of the machine checks themselves (`doctor.py --preflight`), so nobody has to run this first. Run it when you want the full picture, including the client checks below, or after fixing something (it ignores the 24-hour cache).
 
-1. Machine checks: run `python3 <skill_dir>/../../scripts/doctor.py [dir]` and print its table. It covers `git`, `gh` and its login, `python3`, `xcodebuild`, `xcrun`, the saved settings, stale gate markers, the repo profile, SwiftLint, an iOS simulator runtime and the plugins the flow calls (`mobileapps-foundation` is required; `superpowers`, `ponytail` and `ecc` are optional). Missing plugins are installed by `ios-orchestration-setup`, not here.
+1. Machine checks: run `python3 <skill_dir>/../../scripts/doctor.py [dir]` and print its table. It covers `git`, `gh` and its login, `python3`, `xcodebuild`, `xcrun`, the saved settings, stale gate markers, the repo profile, SwiftLint, an iOS simulator runtime and the plugins the flow calls (`mobileapps-foundation` and `security-review` are required; `superpowers`, `ponytail` and `ecc` are optional). Missing plugins are installed by `ios-orchestration-setup`, not here.
 2. Client checks (the script cannot see these): search the tool list, loading deferred tools with ToolSearch, for:
    - Atlassian MCP (`getJiraIssue`, `transitionJiraIssue`): needed to read tickets and move status. Missing: tell the user to connect it; the flow cannot read tickets without it.
    - `mcp__Claude_Code_iOS_Simulator__control`: needed for click tests. Missing: that is the CLI case, click tests become `needs manual run`.

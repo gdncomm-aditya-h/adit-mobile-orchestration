@@ -26,6 +26,10 @@ class GateTest(unittest.TestCase):
         return subprocess.run([sys.executable, GATE, *args], cwd=self.repo, capture_output=True, text=True,
                               env=env(self.home))
 
+    def verify(self, high="0"):
+        self.cli("record-review", "IOS-1", high)
+        return self.cli("mark-verified", "IOS-1")
+
     def hook(self, tool, tool_input, cwd=None):
         r = subprocess.run([sys.executable, GATE], input=json.dumps(
             {"cwd": str(cwd or self.repo), "tool_name": tool, "tool_input": tool_input}),
@@ -36,6 +40,28 @@ class GateTest(unittest.TestCase):
     def bash(self, cmd):
         return self.hook("Bash", {"command": cmd})
 
+    def test_mark_verified_needs_a_clean_review_of_these_files(self):
+        self.cli("mark-active", "IOS-1")
+        r = self.cli("mark-verified", "IOS-1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no security review", r.stderr)
+        r = self.verify(high="2")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("2 High or Critical", r.stderr)
+        self.assertEqual(self.verify().returncode, 0)
+        self.cli("clear", "IOS-1")
+        self.cli("mark-active", "IOS-1")
+        self.cli("record-review", "IOS-1", "0")
+        (self.repo / "a.txt").write_text("two\n")
+        r = self.cli("mark-verified", "IOS-1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("changed since the security review", r.stderr)
+
+    def test_record_review_needs_counts(self):
+        self.assertNotEqual(self.cli("record-review", "IOS-1").returncode, 0)
+        self.assertNotEqual(self.cli("record-review", "IOS-1", "x").returncode, 0)
+        self.assertEqual(self.cli("record-review", "IOS-1", "0", "3").returncode, 0)
+
     def test_passive_without_marker(self):
         for cmd in ("git commit -m x", "git push", "git stash", "gh pr create"):
             self.assertEqual(self.bash(cmd), "allow", cmd)
@@ -43,7 +69,7 @@ class GateTest(unittest.TestCase):
     def test_commit_needs_verified_then_hash(self):
         self.cli("mark-active", "IOS-1")
         self.assertEqual(self.bash("git commit -m x"), "deny")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         self.assertEqual(self.bash("git commit -m x"), "allow")
         (self.repo / "a.txt").write_text("two\n")
         self.assertEqual(self.bash("git commit -m x"), "deny")
@@ -51,7 +77,7 @@ class GateTest(unittest.TestCase):
     def test_verified_work_can_be_committed_in_several_steps(self):
         (self.repo / "b.txt").write_text("one\n")
         self.cli("mark-active", "IOS-1")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         git(self.repo, "add", "a.txt", e=env(self.home))
         git(self.repo, "commit", "-q", "-m", "first", "--", "a.txt", e=env(self.home))
         self.assertEqual(self.bash("git commit -am rest"), "allow")  # only b.txt is left, and it is as verified
@@ -63,7 +89,7 @@ class GateTest(unittest.TestCase):
 
     def test_commit_push_and_pr_must_stand_alone_while_armed(self):
         self.cli("mark-active", "IOS-1")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         for cmd in ("git add a.txt && git commit -m x", "git commit -m x | cat", "git commit -m x; ls",
                     "echo hi > f && git push", "git push &", 'git commit -m "$(git add a.txt)"',
                     "git commit -m `git add a.txt`", "git commit -F <(git add a.txt)"):
@@ -73,7 +99,7 @@ class GateTest(unittest.TestCase):
 
     def test_staged_content_must_be_what_was_verified(self):
         self.cli("mark-active", "IOS-1")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         (self.repo / "a.txt").write_text("sneaky\n")
         git(self.repo, "add", "a.txt", e=env(self.home))
         (self.repo / "a.txt").write_text("one\n")  # the disk file is back to the verified bytes, the index is not
@@ -83,7 +109,7 @@ class GateTest(unittest.TestCase):
 
     def test_draft_flag_must_belong_to_the_create_command(self):
         self.cli("mark-active", "IOS-1")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         for cmd in ("git branch -d old && gh pr create --title t", 'gh pr create --body "use --draft"',
                     "gh pr create --title t\ngit branch -d x", "gh pr create --draft && gh pr create --title t"):
             self.assertEqual(self.bash(cmd), "deny", cmd)
@@ -97,12 +123,12 @@ class GateTest(unittest.TestCase):
         self.cli("mark-active", "IOS-1")
         self.assertEqual(self.bash("git push origin HEAD"), "deny")
         self.assertEqual(self.bash("gh pr create --draft"), "deny")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         self.assertEqual(self.bash("git push origin HEAD"), "allow")
 
     def test_gh_merge_ready_and_non_draft_create_are_denied_once_verified(self):
         self.cli("mark-active", "IOS-1")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         self.assertEqual(self.bash("gh pr create --title x --draft"), "allow")
         self.assertEqual(self.bash("gh pr create --title x"), "deny")
         self.assertEqual(self.bash("gh pr merge 42 --squash"), "deny")
@@ -111,7 +137,7 @@ class GateTest(unittest.TestCase):
 
     def test_draft_false_and_graphql_ready_are_denied(self):
         self.cli("mark-active", "IOS-1")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         self.assertEqual(self.bash("gh pr create --title x --draft=true"), "allow")
         self.assertEqual(self.bash("gh pr create --title x --draft=false"), "deny")
         self.assertEqual(self.bash("gh api graphql -f query='mutation{markPullRequestReadyForReview(input:{pullRequestId:\"x\"}){clientMutationId}}'"), "deny")
@@ -189,7 +215,7 @@ class GateTest(unittest.TestCase):
         self.cli("mark-active", "IOS-1")
         self.assertEqual(self.hook("mcp__github__merge_pull_request", {}), "deny")
         self.assertEqual(self.hook("mcp__github__create_pull_request", {"draft": True}), "deny")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         self.assertEqual(self.hook("mcp__github__create_pull_request", {"draft": False}), "deny")
         self.assertEqual(self.hook("mcp__github__create_pull_request", {"draft": True}), "allow")
 
@@ -218,7 +244,7 @@ class GateTest(unittest.TestCase):
 
     def test_gated_command_naming_two_folders_is_denied_while_armed(self):
         self.cli("mark-active", "IOS-1")
-        self.cli("mark-verified", "IOS-1")
+        self.verify()
         other = Path(self.tmp.name) / "other"
         other.mkdir()
         git(other, "init", "-q", "-b", "main", e=env(self.home))

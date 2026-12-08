@@ -59,6 +59,8 @@ PLUGINS = (
      "create-pr, localization, figma-mcp, jira-doc-generator"),
     ("superpowers", "claude-plugins-official", "anthropics/claude-plugins-official", False,
      "brainstorming step in plan mode"),
+    ("security-review", "agent-plugins", "git@github.com:gdncomm/agent-plugins.git", True,
+     "security loop of audit-changes: the gate refuses to verify without it"),
     ("ponytail", "ponytail", "DietrichGebert/ponytail", False, "audit and review loops"),
     ("ecc", "ecc", "affaan-m/ECC", False, "fallback reviewer when ponytail is missing"),
 )
@@ -183,12 +185,12 @@ def check_repo(root):
 
 PREFLIGHT_TTL = 24 * 3600
 NEED = {"git": ("git", "python3 version"), "gh": ("gh", "gh auth"), "xcode": ("xcodebuild", "xcrun"), "watch": ("gh", "gh auth", "jq"),
-        "plugins": ("mobileapps-foundation",)}
+        "plugins": ("mobileapps-foundation", "security-review")}
 BAD = ("MISSING", "NOT LOGGED IN", "TOO OLD")
 FIX = {"git": "install git", "gh": "brew install gh", "gh auth": "run: gh auth login",
        "xcodebuild": "install Xcode and run: sudo xcode-select -s /Applications/Xcode.app",
        "xcrun": "install Xcode command line tools: xcode-select --install", "jq": "brew install jq",
-       "mobileapps-foundation": "run /ios-orchestration-setup", "python3 version": "install Python 3.8 or newer"}
+       "mobileapps-foundation": "run /ios-orchestration-setup", "security-review": "run /ios-orchestration-setup", "python3 version": "install Python 3.8 or newer"}
 
 
 def plugin_version():

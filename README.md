@@ -29,7 +29,7 @@ Start it with `/ios-orchestration-ticket-to-pr IOS-123`. It always asks which re
 | `enrich-plan` | Adds DoD traceability, test cases, click tests, design and wording references and a reviewer pass to a draft plan, then saves it and arms the gate. App repos always get click tests, and changed logic gets unit tests or a stated reason why not. App repos are also asked whether the ticket has analytics trackers. If it does, the TRMS trackers go into the plan with their target files. |
 | `verify-ticket` | App repos get lint (new violations only), build, unit and UI tests, a regression and coverage check of every touched module against a baseline taken before the code was written, 90% coverage of the changed lines, simulator click tests, design and wording checks. Package repos get build and test on the package scheme. It arms the verified marker. |
 | `testforge-verify` | Replays the recorded QA cases that cover the change with TestForge on the slot simulator, with no Claude tokens. Works in the CLI too. `verify-ticket` runs it first. |
-| `audit-changes` | Runs an audit loop and then a review loop over the current changes and fixes the must-fix and should-fix findings. |
+| `audit-changes` | Runs an audit loop, a review loop, a `/code-review` loop and a `/security-review:security-review` loop over the current changes, fixes the must-fix and should-fix findings, and records the security result for the gate. |
 | `sdk-inject-test` | Optional. Tests an SDK change inside the latest `develop` of `BlibliIOSApp`, either by injecting it and building with a warm slot or by printing the steps. It reports compile errors only. |
 | `plan-from-ticket` | Explores the code with a subagent and drafts a reviewed plan from a ticket: helicopter view, before and after, steps and risks. `ticket-to-pr` uses it as the drafting step in plan mode. It also runs on its own, and it never implements. |
 | `review-open-prs` | Reviews the open PRs of a repo one by one. It approves automatically when no blocking finding remains (otherwise it comments), and it skips your own PRs. It names the session `Review PR – <repo> – <date and time>`, and the final table shows each PR's author. |
@@ -78,7 +78,7 @@ flowchart TD
     D --> E["App repo: take a free warm slot (slot-a to slot-d), incremental build. Package repo: plain worktree"]
     E --> F["enrich-plan saves the plan, gate hook turns on"]
     F --> G["Implement in a sub-agent from the approved plan with the codegen skills"]
-    G --> H["audit-changes, up to 2 rounds"]
+    G --> H["audit-changes, 4 review loops, up to 2 rounds"]
     H --> I["verify-ticket in a sub-agent: packages re-checked, build and tests, plus click tests, design and wording for app repos"]
     I --> J{"Every check passes?"}
     J -- yes --> K["Optional: test the SDK inside BlibliIOSApp develop"]
@@ -149,7 +149,7 @@ Swift packages need no manual step. `ticket_slots.py acquire` runs `SwiftPackage
 
 `ticket-to-pr` keeps the main session small by using two sub-agents. One writes the code from the saved plan. It never commits, pushes or asks you anything, and it returns the files changed, the tests added, the differences from the plan, or a `BLOCKER:` line. The other runs `verify-ticket` and returns the result table and the evidence paths. The main session keeps the questions, plan mode, Jira, the draft PR and the gate, and it checks each result with `git status` and `ticket_gate.py list` instead of trusting the report. If the `Agent` tool is missing or a sub-agent cannot reach the worktree or the simulator tool, that step runs in the main session and the final report says so. Two things have not been checked in a real run yet: that the gate hook fires for a sub-agent's tool calls (the sub-agent never commits or pushes, so the flow does not depend on it), and that a sub-agent can drive the simulator tool.
 
-`ticket-to-pr` blocks only when `mobileapps-foundation` is missing, because `create-pr`, `localization`, `figma-mcp` and `jira-doc-generator` come from it. `superpowers`, `ponytail` and `ecc` are optional with fallbacks. If both `ponytail` and `ecc` are missing, `audit-changes` has no reviewer. `/ios-orchestration-setup` lists what is missing, asks per plugin, and runs `claude plugin marketplace add` and `claude plugin install` only after a yes. Plugins load at session start, so restart Claude Code afterwards.
+`ticket-to-pr` blocks only when `mobileapps-foundation` or `security-review` is missing. `create-pr`, `localization`, `figma-mcp` and `jira-doc-generator` come from the first, and the gate will not verify a ticket without the security review from the second. `superpowers`, `ponytail` and `ecc` are optional with fallbacks. If both `ponytail` and `ecc` are missing, `audit-changes` has no reviewer. `/ios-orchestration-setup` lists what is missing, asks per plugin, and runs `claude plugin marketplace add` and `claude plugin install` only after a yes. Plugins load at session start, so restart Claude Code afterwards.
 
 ## Settings
 

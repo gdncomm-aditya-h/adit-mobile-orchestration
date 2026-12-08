@@ -2,10 +2,12 @@
 """Ticket-flow gate: PreToolUse hook (Bash, github create/merge PR) plus a small CLI.
 
 CLI:  ticket_gate.py mark-active|mark-verified|clear <KEY>   (run inside the ticket's checkout)
+      ticket_gate.py record-review <KEY> <security_high> [<code_review>]   (audit-changes, after its last round)
       ticket_gate.py list                                    (active tickets, age, verified or not)
 Hook: reads the tool call as JSON on stdin. It acts only when <state>/active/<KEY> exists and is younger
 than 7 days for the ticket key found in the current git branch name. Any other branch or session is untouched.
 
+mark-verified refuses unless record-review ran on the current files and found no High or Critical security finding.
 While active:
   - git commit / git push / gh pr create need a `verified` marker for <KEY>.
   - git commit also needs every changed file to match the hash recorded for it at mark-verified, so the verified
@@ -199,6 +201,19 @@ def is_active(key, now=None):
     return (now or time.time()) - started < TTL_SECONDS
 
 
+def review_problem(key, cwd):
+    """Why mark-verified must refuse, or None: needs a security review of exactly these files with no High/Critical finding."""
+    try:
+        rec = json.loads((state_dir() / "reviewed" / key).read_text())
+    except (OSError, ValueError):
+        return "no security review recorded. Run ios-orchestration-audit-changes (its security loop ends with record-review)."
+    if rec.get("files") != file_hashes(cwd):
+        return "files changed since the security review. Run ios-orchestration-audit-changes again."
+    if rec.get("security_high") != 0:
+        return f"{rec.get('security_high')} High or Critical security finding(s) are still open. Fix them and review again."
+    return None
+
+
 def deny(reason):
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
@@ -208,13 +223,14 @@ def deny(reason):
     sys.exit(0)
 
 
-def cli(action, key=None):
-    if action not in ("list", "mark-active", "mark-verified", "clear"):
-        sys.exit(f"unknown action {action}. Usage: ticket_gate.py mark-active|mark-verified|clear <KEY> | list")
+def cli(action, key=None, extra=()):
+    usage = "Usage: ticket_gate.py mark-active|mark-verified|clear <KEY> | record-review <KEY> <security_high> [<code_review>] | list"
+    if action not in ("list", "mark-active", "mark-verified", "clear", "record-review"):
+        sys.exit(f"unknown action {action}. {usage}")
     if action != "list" and not (key and KEY_RE.fullmatch(key)):
-        sys.exit(f"{action} needs a ticket key like IOS-123. Usage: ticket_gate.py mark-active|mark-verified|clear <KEY> | list")
+        sys.exit(f"{action} needs a ticket key like IOS-123. {usage}")
     st = state_dir()
-    for sub in ("active", "verified"):
+    for sub in ("active", "verified", "reviewed"):
         (st / sub).mkdir(parents=True, exist_ok=True)
     if action == "list":
         now = time.time()
@@ -229,10 +245,18 @@ def cli(action, key=None):
         return
     if action == "mark-active":
         (st / "active" / key).write_text(str(time.time()))
+    elif action == "record-review":
+        if not 1 <= len(extra) <= 2 or not all(a.isdigit() for a in extra):
+            sys.exit(f"record-review needs the High/Critical security finding count and optionally the open code-review count. {usage}")
+        (st / "reviewed" / key).write_text(json.dumps({"files": file_hashes(str(Path.cwd())), "security_high": int(extra[0]),
+                                                        "code_review": int(extra[1]) if len(extra) > 1 else None}))
     elif action == "mark-verified":
+        why = review_problem(key, str(Path.cwd()))
+        if why:
+            sys.exit(f"mark-verified {key}: {why}")
         (st / "verified" / key).write_text(json.dumps(file_hashes(str(Path.cwd()))))
     elif action == "clear":
-        for sub in ("active", "verified"):
+        for sub in ("active", "verified", "reviewed"):
             (st / sub / key).unlink(missing_ok=True)
     print(f"{action} {key}: ok")
 
@@ -319,13 +343,13 @@ def hook(data):
             deny(f"ios-orchestration {key}: run ios-orchestration-verify-ticket first (no verified marker). "
                  "Commit, push and PR creation stay blocked until build, tests, click tests and review pass.")
         if COMMIT.search(cmd) and not matches_verified(marker, cwd):
-            deny(f"ios-orchestration {key}: files changed since verification. Re-run ios-orchestration-verify-ticket "
-                 f"(or `ticket_gate.py mark-verified {key}` if the change is intended).")
+            deny(f"ios-orchestration {key}: files changed since verification. Re-run ios-orchestration-audit-changes, "
+                 "then ios-orchestration-verify-ticket.")
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        cli(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+        cli(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, sys.argv[3:])
     else:
         data = {}
         try:

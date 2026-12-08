@@ -92,7 +92,7 @@
 <line x1="364" y1="415" x2="381" y2="415" class="arr" marker-end="url(#ah)"/>
 <line x1="706" y1="415" x2="719" y2="415" class="arr" marker-end="url(#ah)"/>
 <rect x="384" y="382" width="322" height="66" rx="8" class="card-t"/>
-<text x="398" y="411" class="s tt">mobileapps-foundation (required)</text>
+<text x="398" y="411" class="s tt">mobileapps-foundation, security-review (required)</text>
 <text x="398" y="426" class="s tt">superpowers, ponytail, ecc (optional)</text>
 <rect x="722" y="382" width="240" height="66" rx="8" class="card-g"/>
 <text x="736" y="411" class="s tg">doctor.py --plugins</text>
@@ -113,16 +113,18 @@
 <text x="736" y="508" class="s tg">Jira MCP, Figma MCP</text>
 <rect x="64" y="546" width="300" height="66" rx="8" class="card-p"/>
 <text x="78" y="569" class="h tp">ios-orchestration-audit-changes</text>
-<text x="78" y="587" class="s tp">Audit loop, then review loop</text>
+<text x="78" y="587" class="s tp">Audit, review, code-review, security loops</text>
 <circle cx="82" cy="601" r="4" fill="var(--co)"/>
 <text x="92" y="605" class="p">Claude Code only</text>
 <line x1="364" y1="579" x2="381" y2="579" class="arr" marker-end="url(#ah)"/>
 <line x1="706" y1="579" x2="719" y2="579" class="arr" marker-end="url(#ah)"/>
 <rect x="384" y="546" width="322" height="66" rx="8" class="card-t"/>
-<text x="398" y="575" class="s tt">ponytail: ponytail-audit, ponytail-review</text>
-<text x="398" y="590" class="s tt">ecc: code-reviewer (fallback)</text>
+<text x="398" y="567" class="s tt">ponytail: ponytail-audit, ponytail-review</text>
+<text x="398" y="582" class="s tt">security-review: security-review (required)</text>
+<text x="398" y="597" class="s tt">ecc: code-reviewer (fallback)</text>
 <rect x="722" y="546" width="240" height="66" rx="8" class="card-g"/>
-<text x="736" y="582" class="s tg">git</text>
+<text x="736" y="575" class="s tg">git</text>
+<text x="736" y="590" class="s tg">ticket_gate.py record-review</text>
 <rect x="64" y="628" width="300" height="66" rx="8" class="card-p"/>
 <text x="78" y="651" class="h tp">ios-orchestration-verify-ticket</text>
 <text x="78" y="669" class="s tp">Results only, gate before PR</text>

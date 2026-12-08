@@ -163,8 +163,8 @@ class PluginTest(unittest.TestCase):
         return {n: s for n, s, _ in doctor.check_plugins()}
 
     def test_all_installed_is_clean(self):
-        self.write(["mobileapps-foundation@agent-plugins", "superpowers@claude-plugins-official",
-                    "ponytail@ponytail", "ecc@ecc"])
+        self.write(["mobileapps-foundation@agent-plugins", "security-review@agent-plugins",
+                    "superpowers@claude-plugins-official", "ponytail@ponytail", "ecc@ecc"])
         self.assertTrue(all(s == "ok" for s in self.status().values()))
         self.assertEqual(doctor.missing_plugins(), [])
         self.assertEqual(doctor.preflight(["plugins"], doctor.check_plugins()), [])
@@ -174,8 +174,9 @@ class PluginTest(unittest.TestCase):
         st = self.status()
         self.assertEqual((st["mobileapps-foundation"], st["ponytail"]), ("MISSING", "not installed"))
         lines = doctor.preflight(["plugins"], doctor.check_plugins())
-        self.assertEqual(len(lines), 1)
+        self.assertEqual(len(lines), 2)
         self.assertIn("BLOCKER: mobileapps-foundation", lines[0])
+        self.assertIn("BLOCKER: security-review", lines[1])
         self.assertIn("/ios-orchestration-setup", lines[0])
 
     def test_no_audit_engine_when_ponytail_and_ecc_are_both_missing(self):
@@ -197,7 +198,7 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(doctor.preflight(["plugins"], doctor.check_plugins()), [])
 
     def test_plugins_cli_prints_json(self):
-        self.write(["mobileapps-foundation@agent-plugins"])
+        self.write(["mobileapps-foundation@agent-plugins", "security-review@agent-plugins"])
         r = subprocess.run([sys.executable, str(SCRIPTS / "doctor.py"), "--plugins"], capture_output=True, text=True,
                            env=dict(os.environ))
         out = json.loads(r.stdout)

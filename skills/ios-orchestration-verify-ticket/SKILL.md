@@ -75,5 +75,5 @@ If the build in step 2 cannot run for this repo (no buildable scheme, a toolchai
 ## 6. Decide
 Build the table: lint, build, unit, regression, module coverage, coverage, UI, click, design, wording, each pass / fail / not run / needs manual run / no UI test.
 - Any `fail`, or a check that did not run and is not `needs manual run`, `no UI test`, an `n/a`, an accepted `build-unverified` or an accepted `tests-unverified`: not verified. Fix within the round limit or ask. Do not mark verified.
-- Otherwise: verified, no confirmation question. Run `python3 <scripts>/ticket_gate.py mark-verified <KEY>` inside the worktree (it records a hash of the changed files; commit is allowed only while they are unchanged).
+- Otherwise: verified, no confirmation question. Run `python3 <scripts>/ticket_gate.py mark-verified <KEY>` inside the worktree (it records a hash of the changed files; commit is allowed only while they are unchanged). It refuses unless `ios-orchestration-audit-changes` recorded a security review of these exact files with no High or Critical finding. On that refusal, do not work around it: report `BLOCKER:` with the gate message so the caller runs audit-changes again.
 Return the table and the evidence paths to the caller.

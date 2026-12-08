@@ -28,7 +28,7 @@ sequenceDiagram
     Claude->>Slot: acquire slot or worktree, branch prefix/type/KEY
     Claude->>Gate: mark-active
     Claude->>Slot: implementation sub-agent writes the change from the approved plan
-    Claude->>Claude: audit-changes, up to 2 fix rounds
+    Claude->>Claude: audit-changes (4 loops), up to 2 fix rounds
     Claude->>Slot: packages re-checked after any sync with base
     Claude->>Claude: verify-ticket in a sub-agent
     Claude->>Gate: mark-verified
@@ -72,7 +72,7 @@ A package repo gets one plain worktree per ticket, with no simulator. If every s
 
 ### 5. Implement and audit
 
-A sub-agent implements from the one approved plan, so the edits stay out of the main session's context. It never commits, pushes or asks, and the main session checks its report with `git status` and `git diff --stat`. Swift edits go through `swift-codegen`, SwiftUI through `swiftui-code-gen`, new API calls through `add-api`, tests through `tdd`, and the trackers in the plan through `ios-analytics-tracker`, answered from the plan's Trackers table. `audit-changes` then runs an audit loop and a review loop, fixes the must-fix and should-fix findings, and lists the nice-to-haves it left alone.
+A sub-agent implements from the one approved plan, so the edits stay out of the main session's context. It never commits, pushes or asks, and the main session checks its report with `git status` and `git diff --stat`. Swift edits go through `swift-codegen`, SwiftUI through `swiftui-code-gen`, new API calls through `add-api`, tests through `tdd`, and the trackers in the plan through `ios-analytics-tracker`, answered from the plan's Trackers table. `audit-changes` then runs an audit loop, a review loop, a `/code-review` loop and a `/security-review:security-review` loop, fixes the must-fix and should-fix findings, and lists the nice-to-haves it left alone. The security loop runs last. When it finds no High or Critical issue it records that for the exact changed files with `ticket_gate.py record-review`. `verify-ticket` cannot mark the ticket verified without that record, so a High or Critical finding, a failed security review, or any edit after it blocks commit, push and PR until the loops run again.
 
 ### 6. Verify
 
