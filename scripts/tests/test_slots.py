@@ -139,6 +139,20 @@ class PoolTest(unittest.TestCase):
         self.run_slots(repo, *args)
         self.assertTrue((Path(first["worktree"]) / "new.txt").exists())
 
+    def test_slot_still_on_an_inject_branch_is_recut_not_resumed(self):
+        repo = self.app_repo()
+        args = ("acquire", "IOS-9", "--type", "inject", "--base", "develop", "--prefix", "inject",
+                "--branch", "inject/Sdk-IOS-9")
+        first = json.loads(self.run_slots(repo, *args).stdout)  # no release: the slot stays on the inject branch
+        (repo / "new.txt").write_text("moved\n")
+        git(repo, "add", "-A", e=env(self.home))
+        git(repo, "commit", "-q", "-m", "develop moved", e=env(self.home))
+        git(repo, "push", "-q", "origin", "develop", e=env(self.home))
+        self.run_slots(repo, *args)
+        self.assertTrue((Path(first["worktree"]) / "new.txt").exists())
+        (Path(first["worktree"]) / "injected.txt").write_text("old injection\n")
+        self.assertEqual(self.run_slots(repo, *args, check=False).returncode, 4)  # old edits are refused, not kept
+
     def test_dirty_slot_is_skipped_and_reported(self):
         repo = self.app_repo()
         first = json.loads(self.run_slots(repo, "acquire", "IOS-1", "--type", "task", "--base", "develop",

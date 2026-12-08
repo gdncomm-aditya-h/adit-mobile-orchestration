@@ -182,11 +182,11 @@ def packages(wt, st, slot, profile):
 def switch_branch(root, wt, branch, base):
     """Check the ticket branch out in wt: reuse a local or remote one as is (never reset), else cut from base.
     A throwaway inject/* branch is always cut afresh from base, so a second test never builds on stale develop."""
-    if run("git", "branch", "--show-current", cwd=wt) == branch:
-        return True  # resuming: the worktree is already on the ticket branch
-    if branch.startswith("inject/"):
+    if branch.startswith("inject/"):  # before the resume check: a slot still on this branch holds the old injection
         run("git", "switch", "--no-track", "-C", branch, f"origin/{base}", cwd=wt)
         return False
+    if run("git", "branch", "--show-current", cwd=wt) == branch:
+        return True  # resuming: the worktree is already on the ticket branch
     reused = bool(run("git", "branch", "--list", branch, cwd=root))
     if reused:
         run("git", "switch", branch, cwd=wt)
@@ -200,8 +200,8 @@ def switch_branch(root, wt, branch, base):
 
 def check_clean(wt, label, branch):
     """Refuse a dirty worktree, unless it already sits on the ticket branch (a resumed ticket keeps its edits)."""
-    if run("git", "branch", "--show-current", cwd=wt) == branch:
-        return
+    if run("git", "branch", "--show-current", cwd=wt) == branch and not branch.startswith("inject/"):
+        return  # an inject branch is recut from base, so its old edits are never resumed
     dirty = [l for l in run("git", "status", "--porcelain", cwd=wt).splitlines() if ".jira-context/" not in l]
     if dirty:
         raise Fail(f"{label} has uncommitted changes, left untouched:\n" + "\n".join(dirty))

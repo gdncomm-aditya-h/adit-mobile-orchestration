@@ -57,6 +57,24 @@ class GateTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("changed since the security review", r.stderr)
 
+    def test_macro_files_added_after_the_review_do_not_block_mark_verified(self):
+        self.cli("mark-active", "IOS-1")
+        self.cli("record-review", "IOS-1", "0")
+        (self.repo / "macros").mkdir()
+        (self.repo / "macros" / "m1.json").write_text("{}\n")
+        self.assertEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
+        self.cli("clear", "IOS-1")
+        self.cli("mark-active", "IOS-1")
+        self.cli("record-review", "IOS-1", "0")
+        (self.repo / "b.txt").write_text("new\n")  # a non-macro file still invalidates the review
+        self.assertNotEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
+        self.cli("clear", "IOS-1")
+        self.cli("mark-active", "IOS-1")
+        (self.repo / "macros" / "m2.json").write_text("{}\n")
+        self.cli("record-review", "IOS-1", "0")
+        (self.repo / "macros" / "m2.json").write_text("changed\n")  # an edit to a reviewed macro is not exempt
+        self.assertNotEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
+
     def test_record_review_needs_counts(self):
         self.assertNotEqual(self.cli("record-review", "IOS-1").returncode, 0)
         self.assertNotEqual(self.cli("record-review", "IOS-1", "x").returncode, 0)
@@ -141,6 +159,49 @@ class GateTest(unittest.TestCase):
         self.assertEqual(self.bash("gh pr create --title x --draft=true"), "allow")
         self.assertEqual(self.bash("gh pr create --title x --draft=false"), "deny")
         self.assertEqual(self.bash("gh api graphql -f query='mutation{markPullRequestReadyForReview(input:{pullRequestId:\"x\"}){clientMutationId}}'"), "deny")
+
+    def test_gh_api_merge_and_non_draft_pr_create_are_denied(self):
+        self.cli("mark-active", "IOS-1")
+        self.verify()
+        for cmd in ("gh api -X PUT repos/o/r/pulls/7/merge",
+                    "gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:\"x\"}){clientMutationId}}'",
+                    "gh api repos/o/r/pulls -f head=a -f base=b -f title=t",
+                    "gh api repos/o/r/pulls -f head=a -f draft=false",
+                    "gh api -X POST repos/o/r/pulls --input body.json",
+                    "gh api repos/o/r/pulls -f head=a -f 'title=-F draft=true'",
+                    "gh api repos/o/r/pulls -f head=a -f draft=true",
+                    "gh api repos/o/r/pulls -F draft=true -F draft=false",
+                    "gh api graphql -f query='mutation{createPullRequest(input:{draft:true}){clientMutationId}}'"):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+        for cmd in ("gh api repos/o/r/pulls -f head=a -f base=b -f title=t -F draft=true",
+                    "gh api repos/o/r/pulls/7", "gh api repos/o/r/pulls"):
+            self.assertEqual(self.bash(cmd), "allow", cmd)
+        self.cli("clear", "IOS-1")
+        self.cli("mark-active", "IOS-1")  # armed but not verified: even a draft create is denied
+        self.assertEqual(self.bash("gh api repos/o/r/pulls -f head=a -F draft=true"), "deny")
+
+    def test_commit_message_with_backticks_in_single_quotes_or_file_is_allowed(self):
+        self.cli("mark-active", "IOS-1")
+        self.verify()
+        for cmd in ("git commit -m '[IOS-1] Fix `CartViewModel` badge'", "git commit -F msg.txt",
+                    "git commit -m \"it's fine\"", "git commit -m '$(not run)'", "git commit -m \\`x\\`"):
+            self.assertEqual(self.bash(cmd), "allow", cmd)
+        for cmd in ('git commit -m "Fix `CartViewModel`"', 'git commit -m "$(cat msg.txt)"', "git commit -m `x`",
+                    "git commit -m 'x\\' ; `cmd` '", 'git commit -m "a\\\\" `cmd` "'):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+
+    def test_gate_stays_armed_on_a_detached_head_mid_rebase(self):
+        self.cli("mark-active", "IOS-1")
+        self.verify()
+        git(self.repo, "add", "-A", e=env(self.home))
+        git(self.repo, "commit", "-q", "-m", "x", e=env(self.home))
+        git(self.repo, "checkout", "-q", "--detach", e=env(self.home))
+        (self.repo / "c.txt").write_text("unverified\n")
+        self.assertEqual(self.bash("git commit -am x"), "allow")  # detached, no rebase: not a ticket checkout
+        rebase = Path(git(self.repo, "rev-parse", "--absolute-git-dir", e=env(self.home)).strip()) / "rebase-merge"
+        rebase.mkdir()
+        (rebase / "head-name").write_text("refs/heads/adit/improvement/IOS-1\n")
+        self.assertEqual(self.bash("git commit -am x"), "deny")
 
     def test_cli_needs_a_valid_key(self):
         for args in (("clear",), ("mark-active",), ("mark-active", "../x"), ("bogus", "IOS-1")):

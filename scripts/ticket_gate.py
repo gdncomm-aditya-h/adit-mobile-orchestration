@@ -7,7 +7,7 @@ CLI:  ticket_gate.py mark-active|mark-verified|clear <KEY>   (run inside the tic
 Hook: reads the tool call as JSON on stdin. It acts only when <state>/active/<KEY> exists and is younger
 than 7 days for the ticket key found in the current git branch name. Any other branch or session is untouched.
 
-mark-verified refuses unless record-review ran on the current files and found no High or Critical security finding.
+mark-verified refuses unless record-review ran on the current files (a new TestForge macro file directly under macros/ or TestForgeMacros/ may be added after it) and found no High or Critical security finding.
 While active:
   - git commit / git push / gh pr create need a `verified` marker for <KEY>.
   - git commit also needs every changed file to match the hash recorded for it at mark-verified, so the verified
@@ -43,17 +43,21 @@ from pathlib import Path
 
 TTL_SECONDS = 7 * 24 * 3600
 KEY_RE = re.compile(r"[A-Z]+-\d+")
+MACRO_RE = re.compile(r"(?:^|/)(?:macros|TestForgeMacros)/[^/]+$")  # TestForge writes these after the review, during verify
 GIT = r"\bgit\b(?:\s+-C\s+\S+)?\s+"
-PUSH_OR_PR = re.compile(GIT + r"push\b|\bgh\s+pr\s+(create|ready)\b")
-NEEDS_VERIFIED = re.compile(GIT + r"(commit|push)\b|\bgh\s+pr\s+create\b")
+PUSH_OR_PR = re.compile(GIT + r"push\b|\bgh\s+pr\s+(create|ready)\b|\bgh\s+api\b[^;&|]*/pulls(?![\w/-])")
+API_PR_CREATE = re.compile(r"\bgh\s+api\b(?=[^;&|]*/pulls(?![\w/-]))"
+                           r"(?=[^;&|]*(?:(?i:-X\s*POST|--method[\s=]+POST)|\s-[fF]\b|--(?:raw-)?field\b|--input\b))")
+NEEDS_VERIFIED = re.compile(GIT + r"(commit|push)\b|\bgh\s+pr\s+create\b|" + API_PR_CREATE.pattern)
 GH_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
 MCP_TOOL = re.compile(r"^mcp__.*__(create|merge|update)_pull_request$")
-GH_MERGE = re.compile(r"\bgh\s+pr\s+merge\b")
+GH_MERGE = re.compile(r"\bgh\s+pr\s+merge\b|mergePullRequest|/pulls/\d+/merge\b")
+GH_GRAPHQL_CREATE = re.compile(r"createPullRequest")  # its draft flag is not read here, so it is never allowed
 GH_READY = re.compile(r"\bgh\s+pr\s+ready\b|markPullRequestReadyForReview")
 TARGET_DIR = re.compile(r"(?:\bgit\s+-C|\bcd|\bpushd)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
 ALWAYS_BLOCKED = re.compile(GIT + r"(stash|reset|cherry-pick)\b")
 SYNC_CMD = re.compile(GIT + r"(merge|rebase)\b")
-GATED = re.compile("|".join(r.pattern for r in (NEEDS_VERIFIED, GH_MERGE, GH_READY, ALWAYS_BLOCKED, SYNC_CMD)))
+GATED = re.compile("|".join(r.pattern for r in (NEEDS_VERIFIED, GH_MERGE, GH_GRAPHQL_CREATE, GH_READY, ALWAYS_BLOCKED, SYNC_CMD)))
 SYNC_OK = re.compile(r"origin/|--continue|--abort|--quit")
 COMMIT = re.compile(GIT + r"commit\b")
 
@@ -119,11 +123,50 @@ def create_is_draft(cmd):
     return all(_draft_state(seg) for seg in segments)
 
 
+def api_create_is_draft(cmd):
+    """True when a `gh api .../pulls` create sets draft=true as a field and never draft=false. A JSON --input body is
+    unreadable here, so it is not draft."""
+    try:
+        tokens = shlex.split(cmd.replace("\n", ";"))
+    except ValueError:
+        return False
+    if "--input" in tokens or any(t.startswith("--input=") for t in tokens):
+        return False
+    drafts = []  # every draft field, read from its own token: text inside another field's value does not count
+    for i, t in enumerate(tokens):
+        m = re.fullmatch(r"(?:-[fF]|--field|--raw-field)=?(.*)", t)
+        if m:
+            field = m.group(1) or (tokens[i + 1] if i + 1 < len(tokens) else "")
+            if field.startswith("draft="):
+                drafts.append((t.startswith(("-F", "--field")), field))
+    return bool(drafts) and all(typed and field == "draft=true" for typed, field in drafts)
+
+
+def has_substitution(cmd):
+    """True when cmd runs a command substitution (backtick, $(, <(, >() outside single quotes. Inside single quotes they are text."""
+    in_single = in_double = False
+    i = 0
+    while i < len(cmd):
+        c = cmd[i]
+        if in_single:  # the shell reads no escape here: only the next ' ends it
+            in_single = c != "'"
+        elif c == "\\":
+            i += 1  # the next character is literal, in double quotes too
+        elif c == "'" and not in_double:
+            in_single = True
+        elif c == '"':
+            in_double = not in_double
+        elif c == "`" or (c == "$" and cmd[i + 1:i + 2] == "(") or (c in "<>" and not in_double and cmd[i + 1:i + 2] == "("):
+            return True
+        i += 1
+    return False
+
+
 def is_standalone(cmd):
     """True when cmd is one command, optionally after `cd <dir> &&`. While a ticket is armed, commit, push and PR
     creation must stand alone: nothing before them in the same call can then change the index, the files or the
     folder after the gate has looked, and no later `cd` or pipe can change what it saw."""
-    if re.search(r"`|\$\(|<\(|>\(", cmd):  # a substitution runs other commands before this one, even inside quotes
+    if has_substitution(cmd):  # a substitution runs other commands before this one; single-quoted text is only text
         return False
     lex = shlex.shlex(cmd.replace("\n", ";"), posix=True, punctuation_chars=True)
     lex.whitespace_split = True
@@ -141,7 +184,15 @@ def is_standalone(cmd):
 
 
 def branch_name(cwd):
-    return git(cwd, "branch", "--show-current").decode().strip()
+    """Current branch; mid-rebase HEAD is detached, so the branch being rebased comes from the rebase state."""
+    branch = git(cwd, "branch", "--show-current").decode().strip()
+    if branch:
+        return branch
+    for d in ("rebase-merge", "rebase-apply"):
+        f = Path(git(cwd, "rev-parse", "--path-format=absolute", "--git-path", f"{d}/head-name").decode().strip())
+        if f.is_file():
+            return f.read_text().strip().removeprefix("refs/heads/")
+    return ""
 
 
 def ticket_key(branch):
@@ -207,7 +258,10 @@ def review_problem(key, cwd):
         rec = json.loads((state_dir() / "reviewed" / key).read_text())
     except (OSError, ValueError):
         return "no security review recorded. Run ios-orchestration-audit-changes (its security loop ends with record-review)."
-    if rec.get("files") != file_hashes(cwd):
+    reviewed = rec.get("files") or {}
+    # a macro file added after the review is exempt; an edit to a file that was reviewed is not
+    now = {p: h for p, h in file_hashes(cwd).items() if p in reviewed or not MACRO_RE.search(p)}
+    if reviewed != now:
         return "files changed since the security review. Run ios-orchestration-audit-changes again."
     if rec.get("security_high") != 0:
         return f"{rec.get('security_high')} High or Critical security finding(s) are still open. Fix them and review again."
@@ -328,6 +382,10 @@ def hook(data):
         deny(f"ios-orchestration {key}: merging is never done by the agent.")
     if GH_READY.search(cmd) and "--undo" not in cmd:
         deny(f"ios-orchestration {key}: marking a PR ready is never done by the agent (gh pr ready --undo is fine).")
+    if GH_GRAPHQL_CREATE.search(cmd):
+        deny(f"ios-orchestration {key}: open the PR with gh pr create --draft, not the GraphQL createPullRequest mutation.")
+    if API_PR_CREATE.search(cmd) and not api_create_is_draft(cmd):
+        deny(f"ios-orchestration {key}: open the PR as a draft (gh api ... -f draft=true), or use gh pr create --draft.")
     if GH_CREATE.search(cmd) and not create_is_draft(cmd):
         deny(f"ios-orchestration {key}: open the PR as a draft (gh pr create --draft).")
     if ALWAYS_BLOCKED.search(cmd):

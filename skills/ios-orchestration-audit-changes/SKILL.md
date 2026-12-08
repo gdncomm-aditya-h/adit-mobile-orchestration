@@ -29,7 +29,7 @@ Map every finding to one tier:
 Same as loop 1 with the review engine. Same tiers, same stop rule, same cap.
 
 ## Loop 3: code review
-Run `/code-review <merge-base>...HEAD` (the merge-base is `git merge-base HEAD origin/<base>`). Same tiers, same stop rule, same cap. Map its findings by what they say: a correctness or safety finding is must fix, a risk or quality finding is should fix, the rest nice to have. It reports no fixed severity names.
+Run `/code-review` with no range, so it reviews the working tree (the ticket's work is uncommitted until the PR step; a commit range would be empty). Same tiers, same stop rule, same cap. Map its findings by what they say: a correctness or safety finding is must fix, a risk or quality finding is should fix, the rest nice to have. It reports no fixed severity names.
 
 ## Loop 4: security review
 1. Run `/security-review:security-review` on the same diff, naming the changes as its scope. Tell it to label each finding with its severity (High, Medium, Low). Medium is should fix, Low is nice to have.
