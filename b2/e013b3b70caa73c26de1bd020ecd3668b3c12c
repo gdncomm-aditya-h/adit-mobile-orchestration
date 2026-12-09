@@ -1,0 +1,29 @@
+scripts/ticket_gate.py
+  s_c5b2dce429ba04::t_4a23ab8a1ad528 47
+skills/ios-orchestration-pr-watch/SKILL.md
+  s_c5b2dce429ba04::t_4a23ab8a1ad528 27
+scripts/tests/test_gate.py
+  s_c5b2dce429ba04::t_4a23ab8a1ad528 265-270
+scripts/tests/test_slots.py
+  s_c5b2dce429ba04::t_4a23ab8a1ad528 216-226
+scripts/ticket_slots.py
+  s_c5b2dce429ba04::t_4a23ab8a1ad528 147-150
+skills/ios-orchestration-wrap-up/SKILL.md
+  s_c5b2dce429ba04::t_4a23ab8a1ad528 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "b2e013b3b70caa73c26de1bd020ecd3668b3c12c",
+  "prompts": {},
+  "sessions": {
+    "s_c5b2dce429ba04": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "48bdfc46-7bb1-4a18-8ec6-f98e0d76ea30",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
