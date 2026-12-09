@@ -11,7 +11,7 @@ Input: `$ARGUMENTS`. Scripts are in `<skill_dir>/../../scripts/` (`<skill_dir>` 
 Rules: change nothing until the PR is confirmed merged. Never delete a worktree, never delete DerivedData by hand, never touch a ticket's comments. Report real results only.
 
 ## 1. Confirm the merge
-1. Repo = `--repo`, else the saved `defaultRepo` (`python3 <scripts>/flowconfig.py get defaultRepo`). PR = `--pr`, else the open or merged PR for the ticket's branch: `gh pr list --repo <repo> --search "<KEY>" --state all --json number,state,headRefName`.
+1. Repo = `--repo`, else the saved `defaultRepo` (`python3 <scripts>/flowconfig.py get defaultRepo`). PR = `--pr`, else the PR for the ticket's branch: take the slot's branch from `python3 <scripts>/ticket_slots.py state`, run `gh pr list --repo <repo> --search "<KEY>" --state all --json number,state,headRefName`, and keep only the PRs whose `headRefName` equals that branch. Not exactly one left (a follow-up or revert PR mentioning the key does not count): ask the engineer for the PR number, never pick one.
 2. `gh pr view <n> --repo <repo> --json state,mergedAt`. Not `MERGED`: say so and stop. No PR found: ask once for the PR number.
 
 ## 2. Move the ticket

@@ -262,6 +262,12 @@ class GateTest(unittest.TestCase):
                     'cd "$WT" && git commit -m x', f"cd {self.repo} && git push && cd -"):
             self.assertEqual(self.bash(cmd), "deny", cmd)
 
+    def test_quoted_git_c_path_with_a_space_is_still_gated(self):
+        self.cli("mark-active", "IOS-1")
+        for cmd in ('git -C "/Users/me/Work Repos/slot-a" commit -m wip', "git -C '/Users/me/Work Repos/slot-a' push",
+                    'git -C "/Users/me/Work Repos/slot-a" reset --hard'):
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+
     def test_unexpanded_target_cannot_hide_an_armed_checkout_from_another_branch(self):
         self.cli("mark-active", "IOS-1")
         git(self.repo, "checkout", "-q", "-b", "adit/improvement/IOS-2", e=env(self.home))

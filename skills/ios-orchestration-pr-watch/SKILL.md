@@ -24,7 +24,7 @@ The watcher prints one JSON line `{"event", "pr", "repo", "detail"}` and exits. 
 | `ci_fail` | `detail` lists the failing checks. Read the failing log (`gh run view --log-failed` or the check's URL). A failure caused by this PR's change: fix it in the `pr-reply` worktree the way `reply-pr-comments` does, push (non-force), watch again. A flaky or infrastructure failure (runner lost, network, simulator boot): re-run it once with `gh run rerun --failed`; if it fails again, stop and report. After 2 fix rounds, stop and report. |
 | `dirty` | Sync with the base: in the `pr-reply` worktree run `git merge origin/<base>` (the gate allows it). A clean merge: push and watch again. Real conflicts in files you cannot resolve with confidence: stop, list the files, ask the engineer. |
 | `ready` | The engineer marked the PR ready. Report it in one line and keep watching (CI and comments still matter). |
-| `merged` | Run `ios-orchestration-wrap-up <KEY>` and stop. |
+| `merged` | Run `ios-orchestration-wrap-up <KEY> --pr <PR>` and stop. |
 | `closed` | Report "closed without merge" and stop. Do not touch the ticket. |
 | `timeout` | Report that the watch ended after 8 hours and that `/ios-orchestration-pr-watch <PR>` starts it again. Stop. |
 | `error` | Show `detail` (`gh` failed three times in a row, usually auth or network). Stop. |

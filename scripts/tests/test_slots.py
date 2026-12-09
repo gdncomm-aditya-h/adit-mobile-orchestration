@@ -213,6 +213,17 @@ class PoolTest(unittest.TestCase):
         self.wgit(wt, "fetch", "-q", "--prune")
         self.assertTrue(self.state(repo)[0]["merged"])
 
+    def test_state_not_merged_for_branch_without_own_commits_once_base_moves_on(self):
+        repo = self.app_repo()
+        wt = self.acquire_slot(repo)
+        (wt / "new.txt").write_text("n\n")
+        (repo / "other.txt").write_text("o\n")
+        self.wgit(repo, "add", "other.txt")
+        self.wgit(repo, "commit", "-q", "-m", "base moves on")
+        self.wgit(repo, "push", "-q", "origin", "develop")
+        self.wgit(wt, "fetch", "-q")
+        self.assertFalse(self.state(repo)[0]["merged"])
+
     def dirty_slot(self):
         repo = self.app_repo()
         wt = self.acquire_slot(repo)

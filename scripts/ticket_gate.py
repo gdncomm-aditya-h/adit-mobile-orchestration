@@ -44,7 +44,7 @@ from pathlib import Path
 TTL_SECONDS = 7 * 24 * 3600
 KEY_RE = re.compile(r"[A-Z]+-\d+")
 MACRO_RE = re.compile(r"^BlibliMobile-iOS/(?:.+/)?(?:macros|TestForgeMacros)/[^/]+$")  # TestForge writes these after the review, during verify
-GIT = r"\bgit\b(?:\s+-C\s+\S+)?\s+"
+GIT = r"\bgit\b(?:\s+-C\s+(?:\"[^\"]+\"|'[^']+'|\S+))?\s+"
 PUSH_OR_PR = re.compile(GIT + r"push\b|\bgh\s+pr\s+(create|ready)\b|\bgh\s+api\b[^;&|]*/pulls(?![\w/-])")
 API_PR_CREATE = re.compile(r"\bgh\s+api\b(?=[^;&|]*/pulls(?![\w/-]))"
                            r"(?=[^;&|]*(?:(?i:-X\s*POST|--method[\s=]+POST)|\s-[fF]\b|--(?:raw-)?field\b|--input\b))")

@@ -144,7 +144,10 @@ def is_merged(wt, branch):
         return True
     tip = run("git", "rev-parse", branch, cwd=wt, check=False)
     head = run("git", "rev-parse", "origin/HEAD", cwd=wt, check=False)
-    return bool(tip and head and tip != head
+    # A branch cut from origin/HEAD with no commit of its own is an ancestor once the base moves on: not merged.
+    # The oldest reflog entry is the commit the branch was cut at; no reflog means we cannot tell, so not merged.
+    cut = run("git", "reflog", "show", "--format=%H", branch, cwd=wt, check=False).splitlines()[-1:]
+    return bool(tip and head and cut and tip != head and tip != cut[0]
                 and subprocess.run(["git", "merge-base", "--is-ancestor", tip, head], cwd=wt).returncode == 0)
 
 
