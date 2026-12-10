@@ -54,7 +54,7 @@ One case at a time, in plan order (a login or navigation case first, the cases t
    - the **app is wrong** (the DoD behavior is not met): this is a real `fail`. Return it to the caller with the reason and proof so the code can be fixed (`verify-ticket`'s fix loop), then re-run `prepare`, the build only after a yes, and this section for the failed cases only.
    - cannot tell: `needs manual run: <why>`, never a pass.
 4. Two rounds per case at most. After the second failed round the case is `fail` with the last report line.
-A case that cannot be reached at all (server state, rare flag, no mock exists): `needs manual run: <reason>`.
+A case that cannot be reached (server state, rare flag, too little data): return `unavailable: <reason>` and the state it needs. TestForge does not mock; `ios-orchestration-verify-ticket` mocks it per its "Mocks" rules, and only when that cannot be done is the case `needs manual run: <reason>`.
 
 ## 9. Replay
 One thing on the simulator at a time. `test-forge replay <id> <id>…` for the replay set, then `test-forge wait`, then `test-forge result latest`. A case that fails to start is `unavailable: <reason>`, not a fail. For each failed case: `test-forge report latest`, keep the shortest decisive line and the screenshot path. A replay failure on an old macro is a regression until proven otherwise; do not edit the macro.

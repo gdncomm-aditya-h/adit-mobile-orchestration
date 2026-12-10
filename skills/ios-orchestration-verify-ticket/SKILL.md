@@ -66,14 +66,24 @@ For each plan 5.3 and 5.4 case:
 1. Drive the steps. Take a screenshot at every point the plan's Evidence column names, and at least one that shows the screen opened and one that shows the changed element, saved as `~/.claude/ios-ticket-flow/evidence/<KEY>/<case-id>-<n>.png`. Do not skip a screenshot to keep the count low: the Jira comment attaches all that show the change.
 2. **Design** is advisory. Read the reference image and the screenshot and compare layout, element order, icons, colors, spacing and copy position. Report match or mismatch per element. This is a visual comparison, not a pixel diff: say so, and do not claim exact spacing or font weight. A design mismatch alone does not fail the gate; a clear functional or wording failure does.
 3. **Wording**: compare every on-screen string with the plan's wording table (sheet wins over design), for each locale in the sheet. A design-versus-sheet difference already in the plan is noted, not failed.
-4. A state that cannot be reached (server error, rare flag) is `needs manual run`: record it, never a pass, not a blocker.
+4. A state that cannot be reached (server error, rare flag, too little data) is mocked per "Mocks" below. Only when the mock cannot be set up (tool missing, patch does not apply) is it `needs manual run: <reason>`: record it, never a pass, not a blocker.
 5. A failed click or wording case is a fail: fix the code, re-run that case, same 2-round limit.
+
+### Mocks
+Mock only what the case needs, and only for a case that checks how the UI reacts to a state.
+- Server error: the network mock (NetworkLens). Data population (for example five vouchers when the account has one): the network mock when the data comes from a response, else a temporary patch, and only for rendering and layout cases. Flag and local state: a temporary patch.
+- Never mock a row of `Type` `api` or `tracker`: the real path is what it tests. It stays real, or stays `needs manual run`. Refuse a `Mock` value on such a row.
+- Before the first mock, write `git diff | shasum` and `git status --porcelain` into `~/.claude/ios-ticket-flow/mocks/<KEY>/pre.txt`. A `pre.txt` already there means an earlier run stopped mid-mock: run the revert check first.
+- A temporary patch is one file `~/.claude/ios-ticket-flow/mocks/<KEY>/<case-id>.patch`. Apply it with `git apply`, rebuild, drive the case, then undo it with `git apply -R`, also when the case failed.
+- Revert check, after every mocked case and before `mark-verified`: `git diff | shasum` and `git status --porcelain` must equal `pre.txt`. A difference is `BLOCKER:` with the differing paths. Delete `pre.txt` only when they match.
+- A mocked case that passes is recorded `pass (mocked: <what>)`, never a plain `pass`. A fail stays `fail`.
 
 ## 5. Nothing can be built
 If the build in step 2 cannot run for this repo (no buildable scheme, a toolchain or dependency that cannot be resolved), do the checks that need no build: lint, a syntax parse of the changed files, a public-API diff of the change, and a grep for users of the changed API in `gdncomm/BlibliIOSApp`. Then ask the engineer once for a written override reason (`AskUserQuestion`). The gate stays closed until they give one. Record `build-unverified: <reason>` in the plan and in the result table, and list every check that did not run.
 
 ## 6. Decide
-Build the table: lint, build, unit, regression, module coverage, coverage, UI, click, design, wording, each pass / fail / not run / needs manual run / no UI test.
+Build the table: lint, build, unit, regression, module coverage, coverage, UI, click, design, wording, each pass / pass (mocked) / fail / not run / needs manual run / no UI test. Return the `pass (mocked)` cases as their own list, with what was mocked.
+- A revert check mismatch is not verified: report `BLOCKER:` and do not mark.
 - Any `fail`, or a check that did not run and is not `needs manual run`, `no UI test`, an `n/a`, an accepted `build-unverified` or an accepted `tests-unverified`: not verified. Fix within the round limit or ask. Do not mark verified.
 - Otherwise: verified, no confirmation question. Run `python3 <scripts>/ticket_gate.py mark-verified <KEY>` inside the worktree (it records a hash of the changed files; commit is allowed only while they are unchanged). It refuses unless `ios-orchestration-audit-changes` recorded a security review of these exact files with no High or Critical finding. New TestForge macro files (directly under a `macros/` or `TestForgeMacros/` folder inside `BlibliMobile-iOS/`) from step 4a are the one exception: the gate ignores them in that check, so they never force a second audit. On that refusal, do not work around it: report `BLOCKER:` with the gate message so the caller runs audit-changes again.
 Return the table and the evidence paths to the caller.
