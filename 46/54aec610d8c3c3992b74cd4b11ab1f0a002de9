@@ -1,0 +1,19 @@
+skills/ios-orchestration-rank-my-tickets/SKILL.md
+  s_a791c33b975d4e::t_30feb028988473 13-15,18-19,23,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "4654aec610d8c3c3992b74cd4b11ab1f0a002de9",
+  "prompts": {},
+  "sessions": {
+    "s_a791c33b975d4e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3b2fdcd9-c4c5-455e-9ae2-4b74ca561b72",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
