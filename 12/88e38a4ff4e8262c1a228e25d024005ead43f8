@@ -1,0 +1,29 @@
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_05589ef6f4ba0f::t_3772dc8702a407 69,72-80,85-86
+docs/superpowers/plans/2026-12-10-click-test-mock-guardrail.md
+  s_05589ef6f4ba0f::t_8f8513639cc2f1 1-103
+docs/superpowers/specs/2026-12-10-click-test-mock-guardrail-design.md
+  s_05589ef6f4ba0f::t_3467cffd574552 1-64
+skills/ios-orchestration-testforge-verify/SKILL.md
+  s_05589ef6f4ba0f::t_3772dc8702a407 57
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_05589ef6f4ba0f::t_3772dc8702a407 16,74-75,93
+skills/ios-orchestration-enrich-plan/SKILL.md
+  s_05589ef6f4ba0f::t_3772dc8702a407 54,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "1288e38a4ff4e8262c1a228e25d024005ead43f8",
+  "prompts": {},
+  "sessions": {
+    "s_05589ef6f4ba0f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76803ba4-5315-4e84-890f-f7ea46cc63b8",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
