@@ -13,7 +13,9 @@ WATCH = str(SCRIPTS / "pr_watch.sh")
 FAKE_GH = """#!/bin/sh
 d="$FAKE_DIR"
 case "$1 $2" in
-  "pr view") [ -f "$d/fail" ] && exit 1; cat "$d/view.json" ;;
+  "pr view") [ -f "$d/fail" ] && exit 1
+    n=$(cat "$d/n" 2>/dev/null || echo 0); echo $((n + 1)) > "$d/n"
+    if [ "$n" -gt 0 ] && [ -f "$d/view2.json" ]; then cat "$d/view2.json"; else cat "$d/view.json"; fi ;;
   "api graphql") cat "$d/threads.json" ;;
   "repo view") echo o/r ;;
   "api user") echo me ;;
@@ -21,9 +23,22 @@ esac
 """
 
 
-def view(state="OPEN", draft=False, mergeable="MERGEABLE", merge_state="CLEAN", checks=()):
+def view(state="OPEN", draft=False, mergeable="MERGEABLE", merge_state="CLEAN", checks=(), comments=(), reviews=(),
+         decision=""):
     return {"state": state, "isDraft": draft, "mergeable": mergeable, "mergeStateStatus": merge_state,
-            "statusCheckRollup": list(checks)}
+            "statusCheckRollup": list(checks), "comments": list(comments), "reviews": list(reviews),
+            "reviewDecision": decision}
+
+
+def comment(author, at):
+    return {"author": {"login": author}, "createdAt": at}
+
+
+def review(author, state, at):
+    return {"author": {"login": author}, "state": state, "submittedAt": at}
+
+
+SINCE = ("--since", "2026-01-01T00:00:00Z")
 
 
 def threads(*resolved, last="reviewer"):
@@ -58,6 +73,66 @@ class PrWatchTest(unittest.TestCase):
     def event(self, v, t=None):
         self.set(v, t or threads())
         return self.run_watch("12", "--repo", "o/r")[1]["event"]
+
+    def since_watch(self, v):
+        self.set(v, threads())
+        return self.run_watch("12", "--repo", "o/r", *SINCE)[1]
+
+    def test_new_pr_comment_by_other_fires(self):
+        out = self.since_watch(view(comments=[comment("reviewer", "2026-06-01T00:00:00Z")]))
+        self.assertEqual((out["event"], out["detail"]), ("comments", "1 new PR comment(s)"))
+
+    def test_old_pr_comment_ignored(self):
+        self.assertEqual(self.since_watch(view(comments=[comment("reviewer", "2025-06-01T00:00:00Z")]))["event"],
+                         "timeout")
+
+    def test_own_pr_comment_ignored(self):
+        self.assertEqual(self.since_watch(view(comments=[comment("me", "2026-06-01T00:00:00Z")]))["event"], "timeout")
+
+    def test_changes_requested_fires(self):
+        out = self.since_watch(view(reviews=[review("reviewer", "CHANGES_REQUESTED", "2026-06-01T00:00:00Z")]))
+        self.assertEqual((out["event"], out["detail"]), ("comments", "changes requested by reviewer"))
+
+    def test_bad_since_is_error(self):
+        self.set(view(), threads())
+        code, out = self.run_watch("12", "--repo", "o/r", "--since", "yesterday")
+        self.assertEqual((code, out["event"]), (1, "error"))
+        self.assertIn("--since", out["detail"])
+
+    def test_approved_after_start_fires(self):
+        self.set(view(), threads())
+        (self.dir / "view2.json").write_text(json.dumps(view(decision="APPROVED")))
+        code, out = self.run_watch("12", "--repo", "o/r", *SINCE, timeout="10")
+        self.assertEqual((code, out["event"], out["detail"]), (0, "approved", "approved by review"))
+
+    def test_already_approved_does_not_fire(self):
+        self.assertEqual(self.since_watch(view(decision="APPROVED"))["event"], "timeout")
+
+    def test_from_ready_silent_on_draft(self):
+        v = view(draft=True, mergeable="CONFLICTING", merge_state="DIRTY",
+                 reviews=[review("reviewer", "CHANGES_REQUESTED", "2026-06-01T00:00:00Z")])
+        self.set(v, threads())
+        self.assertEqual(self.run_watch("12", "--repo", "o/r", *SINCE, "--from", "ready")[1]["event"], "timeout")
+
+    def test_from_draft_fires_on_draft(self):
+        self.assertEqual(self.since_watch(view(draft=True, mergeable="CONFLICTING", merge_state="DIRTY"))["event"],
+                         "dirty")
+
+    def test_from_ready_merged_still_fires(self):
+        self.set(view("MERGED", draft=True), threads())
+        self.assertEqual(self.run_watch("12", "--repo", "o/r", "--from", "ready")[1]["event"], "merged")
+
+    def test_from_ready_reports_ready_when_draft_ends(self):
+        self.set(view(draft=True), threads())
+        (self.dir / "view2.json").write_text(json.dumps(view(draft=False)))
+        out = self.run_watch("12", "--repo", "o/r", "--from", "ready", timeout="10")[1]
+        self.assertEqual(out["event"], "ready")
+
+    def test_bad_from_is_error(self):
+        self.set(view(), threads())
+        code, out = self.run_watch("12", "--repo", "o/r", "--from", "later")
+        self.assertEqual((code, out["event"]), (1, "error"))
+        self.assertIn("--from", out["detail"])
 
     def test_terminal_states(self):
         self.assertEqual(self.event(view("MERGED")), "merged")

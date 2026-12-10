@@ -96,7 +96,7 @@ For an SDK or library repo, Claude asks whether to test the change inside the la
 
 ### 9. Watching the PR
 
-After the release, `ticket-to-pr` starts `pr-watch` in the background. A shell script polls GitHub with `gh` and `jq` and spends no model tokens while it waits. It stops and wakes the session on the first of: merged, closed, merge conflicts, a failed check, unresolved review threads, or the PR marked ready. Comments go to `reply-pr-comments`. A failed check caused by the change is fixed, at most two rounds, and a flaky one is re-run once. Conflicts are synced with `origin/<base>`, and real conflicts stop and ask you. The watcher gives up after eight hours and can be started again with `/ios-orchestration-pr-watch <PR>`.
+After the release, `ticket-to-pr` starts `pr-watch` in the background. A shell script polls GitHub with `gh` and `jq` and spends no model tokens while it waits. It stops and wakes the session on the first of: merged, closed, merge conflicts, a failed check, unresolved review threads, a new PR comment, changes requested, approval, or the PR marked ready. Review threads go to `reply-pr-comments`; top-level comments and review summaries are shown to you instead. A failed check caused by the change is fixed, at most two rounds, and a flaky one is re-run once. Conflicts are synced with `origin/<base>`, and real conflicts stop and ask you. The watcher gives up after eight hours (you choose 2 hours, 8 hours or until merged when you start it yourself) and can be started again with `/ios-orchestration-pr-watch <PR>`. Started by hand it also takes several PRs or a PR list URL, and only watches PRs you authored.
 
 ### 10. After the merge
 

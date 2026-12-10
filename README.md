@@ -36,7 +36,7 @@ Start it with `/ios-orchestration-ticket-to-pr IOS-123`. It always asks which re
 | `reply-pr-comments` | Triages unresolved review threads on a PR, fixes the real issues, replies and resolves. |
 | `rank-my-tickets` | Ranks your open tickets from easiest to hardest. Read-only. |
 | `ticket-status` | Shows the armed gates and the worktree slot table. Read-only. |
-| `pr-watch` | Babysits the draft PR with a background script (`gh` and `jq`, no model cost while it polls). It wakes the session on merged, closed, conflicts, CI failure, unresolved comments or marked ready, and routes each one. `ticket-to-pr` starts it. |
+| `pr-watch` | Babysits one or several of your PRs, from draft or from ready, with a background script per PR (`gh` and `jq`, no model cost while it polls). It wakes the session on merged, closed, conflicts, CI failure, unresolved threads, new PR comments, changes requested, approval or marked ready, and routes each one. It asks once how long to watch. `ticket-to-pr` starts it. |
 | `wrap-up` | After the merge: moves the Jira ticket (Bug to Code Review, other types to Dev Testing), releases the slot (leftover changes are cleared after a saved patch), clears the gate and archives the plan. |
 | `publish-doc` | Puts the ticket context, the plan and the test cases into one Confluence page for QA and links it on the ticket. It asks before publishing, and `ticket-to-pr --doc` runs it. |
 | `flow-config` | Shows or changes the saved repo, branch prefix, Jira project, slot counts and repo profile. |

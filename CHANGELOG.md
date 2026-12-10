@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Synced from agent-plugins#595: `pr-watch` babysits several of your PRs, from draft or from ready, and asks once how long to watch (2 hours, 8 hours or until merged). It also wakes on new PR comments, changes requested and approval, and the time cap holds across restarts.
 - Synced from agent-plugins#595: a blocked `acquire` shows the dirty slot (branch, ticket, changed files) and asks you to stash, commit, commit and push or clear it, then retries. `ticket_slots.py state` lists the slots as JSON and `release --dirty-action` does the chosen action. Wrap-up clears leftover changes in a merged ticket's slot after saving a patch to `<pool>/.jira-archive`.
 - Synced from agent-plugins#595: `verify-ticket` fails an app ticket when fewer than 90% of the production lines it changed are covered by unit tests. The new `scripts/changed_coverage.py` reads the `run-tests` result bundle, counts only added or changed lines, and skips test files and the files `run-tests -b` hides.
 - Synced from agent-plugins#595: new skill `testforge-verify` replays recorded QA cases for the change with TestForge, and `verify-ticket` runs it before the simulator click tests.
