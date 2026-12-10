@@ -1,0 +1,37 @@
+docs/superpowers/specs/2026-12-10-pr-watch-babysit-design.md
+  s_b2f1815d98616c::t_e846bd90998f0f 1-82
+docs/superpowers/plans/2026-12-10-pr-watch-babysit.md
+  s_b2f1815d98616c::t_35aff6a04b2dec 96
+  s_b2f1815d98616c::t_f42fa5435f3678 1-95,97-109
+CHANGELOG.md
+  s_b2f1815d98616c::t_819136ddefa148 5
+docs/ticket-flow.md
+  s_b2f1815d98616c::t_819136ddefa148 99
+scripts/pr_watch.sh
+  s_b2f1815d98616c::t_7ac294ac66d950 23
+  s_b2f1815d98616c::t_86a39f7595ac18 4,7-10,15,21-22,31-34,47,49,52-53,56-74
+scripts/tests/test_pr_watch.py
+  s_b2f1815d98616c::t_86a39f7595ac18 16-18,26-27,29-41,77-135
+  s_b2f1815d98616c::t_d0d958469a3242 136
+README.md
+  s_b2f1815d98616c::t_819136ddefa148 39
+skills/ios-orchestration-pr-watch/SKILL.md
+  s_b2f1815d98616c::t_86a39f7595ac18 3-4,11,13,15,17-23,25-27,34-35,38-44
+  s_b2f1815d98616c::t_9fc7cf5cf0e920 16,24,30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "5bedc24ae28b79378a82c56c44677108e9fcd960",
+  "prompts": {},
+  "sessions": {
+    "s_b2f1815d98616c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "05be9c5b-6bee-4d00-b360-15b14b6c0a31",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
