@@ -91,6 +91,8 @@ def evaluate(changed, coverage_for, exclude_reason=None):
     for path, lines in sorted(changed.items()):
         if not path.endswith(".swift") or is_test_file(path) or any("/" + d in "/" + path for d in THIRD_PARTY):
             continue
+        if not lines:  # a deletion-only change has no line to measure
+            continue
         why = exclude_reason(path) if exclude_reason else None
         if why:
             skipped.append({"path": path, "reason": why})

@@ -317,7 +317,7 @@ def check_clean(wt, label, branch):
 
 
 def setup_app(root, wt, st, slot, args, profile):
-    run("git", "fetch", "origin", cwd=root)
+    run("git", "fetch", "--prune", "origin", cwd=root)
     if not wt.exists():
         wt.parent.mkdir(parents=True, exist_ok=True)
         run("git", "worktree", "add", "--detach", str(wt), f"origin/{args.base}", cwd=root)
@@ -343,7 +343,7 @@ def setup_app(root, wt, st, slot, args, profile):
 def acquire_package(root, pool, st, args):
     st.mkdir(parents=True, exist_ok=True)
     wt = pool / args.key
-    run("git", "fetch", "origin", cwd=root)
+    run("git", "fetch", "--prune", "origin", cwd=root)
     if not wt.exists():
         pool.mkdir(parents=True, exist_ok=True)
         run("git", "worktree", "add", "--detach", str(wt), f"origin/{args.base}", cwd=root)
@@ -406,7 +406,9 @@ def release(args):
     if kind == "package":
         wt = pool / args.target
         (st / f"{args.target}.json").unlink(missing_ok=True)
-        if wt.exists() and not run("git", "status", "--porcelain", cwd=wt):
+        if wt.exists() and Path.cwd().resolve().is_relative_to(wt.resolve()):
+            print(f"{args.target}: worktree kept (you are inside it; run release from the main checkout)")
+        elif wt.exists() and not run("git", "status", "--porcelain", cwd=wt):
             run("git", "worktree", "remove", str(wt), cwd=main)
             print(f"removed worktree {args.target}")
         else:
@@ -433,6 +435,49 @@ def release(args):
         run("git", "switch", "--detach", cwd=wt, check=False)  # frees the branch for a later re-acquire
     free(st, slot)
     print(f"released slot-{slot}")
+
+
+def busy_reason(st, slot, wt):
+    """Why a slot must not be touched, or None when it is free: claimed, locked, armed gate or uncommitted work."""
+    import ticket_gate
+    claim = info(st, slot)
+    if claim:
+        return f"claimed by {claim['key']}"
+    if (st / f"{slot}.lock").exists():
+        return "locked by a starting session"
+    branch = run("git", "branch", "--show-current", cwd=wt, check=False)
+    key = ticket_from_branch(branch) if branch else None
+    if key and ticket_gate.is_active(key):
+        return f"the gate of {key} is armed"
+    if any(changes(wt)):
+        return "uncommitted changes"
+    return None
+
+
+def clean_cache(args):
+    """Delete DerivedData and SwiftPackages of one free slot. Prints the bytes freed; never touches the worktree."""
+    root = Path(run("git", "rev-parse", "--show-toplevel"))
+    repo = repo_for(args, root)
+    cfg = flowconfig.load()
+    profile = repo_profile.detect(root, repo.split("/")[-1])
+    if (cfg["profile"].get(repo) or profile["kind"]) != "app":
+        raise Fail(f"{repo} has no slots, so there is no slot cache to clear")
+    _, pool, st = pool_dirs(repo, root)
+    if args.slot not in slot_letters(flowconfig.slots_for(cfg, repo, "app")):
+        raise Fail(f"no slot {args.slot}")
+    wt = pool / f"slot-{args.slot}"
+    if not wt.exists():
+        raise Fail(f"slot-{args.slot} has no worktree")
+    why = busy_reason(st, args.slot, wt)
+    if why:
+        raise Fail(f"slot-{args.slot} is not free: {why}")
+    base = wt / (profile.get("appDir") or ".")
+    freed = 0
+    for d in (base / "DerivedData", base / "SwiftPackages"):
+        if d.exists():
+            freed += sum(f.lstat().st_size for f in d.rglob("*") if f.is_file() and not f.is_symlink())
+            shutil.rmtree(d)
+    print(f"cleared slot-{args.slot}: freed {freed} bytes")
 
 
 def recheck_packages(args):
@@ -470,6 +515,8 @@ def main():
     r.add_argument("--dirty-action", choices=["keep", "stash", "commit", "push", "discard"], default="keep")
     k = sub.add_parser("packages")
     k.add_argument("key")
+    c = sub.add_parser("clean-cache")
+    c.add_argument("slot")
     sub.add_parser("status")
     sub.add_parser("state")
     sub.add_parser("pool-dir")
@@ -481,6 +528,8 @@ def main():
             recheck_packages(args)
         elif args.cmd == "release":
             release(args)
+        elif args.cmd == "clean-cache":
+            clean_cache(args)
         elif args.cmd == "pool-dir":
             root = Path(run("git", "rev-parse", "--show-toplevel"))
             print(pool_dirs(repo_for(args, root), root)[1])
@@ -488,6 +537,7 @@ def main():
             root = Path(run("git", "rev-parse", "--show-toplevel"))
             repo = repo_for(args, root)
             main, pool, st = pool_dirs(repo, root)
+            run("git", "fetch", "--prune", "origin", cwd=root, check=False)  # a squash-merged branch shows as gone only after a prune; offline is fine
             print(json.dumps(slot_states(main, pool, st, slot_letters(flowconfig.slots_for(flowconfig.load(), repo, "app"))),
                              indent=2))
         else:

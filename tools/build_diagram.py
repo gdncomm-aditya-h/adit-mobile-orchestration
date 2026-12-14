@@ -36,6 +36,8 @@ ROWS = [
      [], ["ticket_slots.py (warm app slot)", "never pushed, report only"]),
     (P + "ticket-status", "Slot and gate health, clear markers", "claude",
      [], ["ticket_slots.py status", "ticket_gate.py"]),
+    (P + "clean", "Free disk: logs, old evidence, slot caches", "claude",
+     [], ["clean.py (dry run first)", "ticket_slots.py clean-cache"]),
     (P + "reply-pr-comments", "Answer PR review threads", "claude",
      ["superpowers: receiving-code-review", "mobileapps-ios: swift-codegen"],
      ["pr-threads.sh", "gh api, Jira MCP"]),
