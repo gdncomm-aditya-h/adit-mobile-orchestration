@@ -1,0 +1,47 @@
+docs/superpowers/plans/2026-12-14-review-request-changes-and-clean-skill.md
+  s_da626c8ed53e9c::t_ce4361ce259531 1-125
+docs/superpowers/specs/2026-12-14-review-request-changes-and-clean-skill-design.md
+  s_da626c8ed53e9c::t_f3f36fc89fe01f 1-2,4-69,71-81,89-104,112-126,129-140
+  s_da626c8ed53e9c::t_69f1427d8f88b6 127-128
+  s_da626c8ed53e9c::t_590e99adccb673 86
+  s_da626c8ed53e9c::t_b208286b2d29bf 3
+  s_da626c8ed53e9c::t_8185e55aa78946 82-85,87-88
+  s_da626c8ed53e9c::t_26bb3cabca42c3 105-111
+  s_da626c8ed53e9c::t_ff7f385331ca08 70
+assets/jenkins-hybrid-flow.svg
+  s_e7dec7cb106959::t_52fbae5086972a 1-142
+docs/review-integration-plan.md
+  s_763ebf7ce20805::t_5346b4e4cf72e1 1-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "928b34e2864e9df263560394fce1209e38760776",
+  "prompts": {},
+  "sessions": {
+    "s_763ebf7ce20805": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de6adbb6-97c5-4abc-98ee-c5886fef620e",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    },
+    "s_da626c8ed53e9c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66998925-e3ac-42f4-8d03-bd38b9a35375",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    },
+    "s_e7dec7cb106959": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ae1d6431-2248-4d9b-8d5a-3cb5388036ff",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
