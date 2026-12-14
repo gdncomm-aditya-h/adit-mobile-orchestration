@@ -1,0 +1,85 @@
+scripts/tests/test_gate.py
+  s_88a917d1b8af4f::t_9dde7977120a19 482
+  s_88a917d1b8af4f::t_9f485712b93c26 371-386,458,483-494
+  s_88a917d1b8af4f::t_9893785416e7cb 459,471,476-478,480-481
+  s_88a917d1b8af4f::t_8127ae1e970035 427,432-433,439-440
+  s_88a917d1b8af4f::t_a8d8575c039f22 435-436,441-442
+  s_88a917d1b8af4f::t_0773f2d2482d8f 398-399,401,413-426,452-457
+  s_88a917d1b8af4f::t_8b4628886cc576 446-450
+  s_88a917d1b8af4f::t_2299a2a14781a1 434,437
+  s_88a917d1b8af4f::t_8f6a7e0cae2370 460-470
+  s_88a917d1b8af4f::t_c81c518c7fb874 472-475,479
+  s_88a917d1b8af4f::t_8a43716d7f037c 400,412
+  s_88a917d1b8af4f::t_2d988ca4a58c98 428-431,443-445,451
+  s_88a917d1b8af4f::t_2d2d462ad01374 438
+  s_88a917d1b8af4f::t_951460a01b6ae6 78-108,387-397,402-411
+scripts/tests/test_config_profile.py
+  s_88a917d1b8af4f::t_951460a01b6ae6 2,81-87
+  s_7d7735b4bd31f2::t_ddc0e712245ad9 88
+scripts/repo_profile.py
+  s_88a917d1b8af4f::t_951460a01b6ae6 15,69-75,78
+skills/ios-orchestration-review-open-prs/SKILL.md
+  s_88a917d1b8af4f::t_9f485712b93c26 3-4,30,35,41,50,66,86-87,101,149,207
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_88a917d1b8af4f::t_9f485712b93c26 48
+scripts/ticket_gate.py
+  s_88a917d1b8af4f::t_8b4628886cc576 197-202,207-208
+  s_88a917d1b8af4f::t_2299a2a14781a1 204,206
+  s_88a917d1b8af4f::t_9f485712b93c26 97-99,101-119,121-122,126-129,139,209-214,230,253,302,539
+  s_88a917d1b8af4f::t_2d988ca4a58c98 192
+  s_88a917d1b8af4f::t_2d2d462ad01374 203
+  s_88a917d1b8af4f::t_c81c518c7fb874 137
+  s_88a917d1b8af4f::t_a8d8575c039f22 205
+  s_88a917d1b8af4f::t_0773f2d2482d8f 150,164-168,181-184,188-191,193-194,232,304
+  s_88a917d1b8af4f::t_8f6a7e0cae2370 76-96,100,120,136,138
+  s_88a917d1b8af4f::t_9893785416e7cb 20,141,493-496
+  s_88a917d1b8af4f::t_8127ae1e970035 23-24,503-511
+  s_88a917d1b8af4f::t_8a43716d7f037c 180,185-187,195-196,501,512-517,576
+  s_88a917d1b8af4f::t_951460a01b6ae6 145-149,151-163,169-179,353-372,384,390-393,411-419,427-430,478,497-500,502,531-533,535,545-546
+skills/ios-orchestration-pr-watch/SKILL.md
+  s_88a917d1b8af4f::t_9f485712b93c26 24,30,39,41
+scripts/tests/test_changed_coverage.py
+  s_88a917d1b8af4f::t_951460a01b6ae6 172-174,178-185
+  s_88a917d1b8af4f::t_9f485712b93c26 144-151
+skills/ios-orchestration-sdk-inject-test/SKILL.md
+  s_88a917d1b8af4f::t_9f485712b93c26 30-31,43
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_88a917d1b8af4f::t_9f485712b93c26 32,40
+  s_88a917d1b8af4f::t_8f6a7e0cae2370 77-78
+  s_88a917d1b8af4f::t_951460a01b6ae6 36,38
+scripts/ticket_slots.py
+  s_88a917d1b8af4f::t_951460a01b6ae6 190-191,224-229,231-232,238-241,244-245,327-330,388-392
+  s_88a917d1b8af4f::t_9f485712b93c26 87-95,360,402,442,486,489,495
+scripts/tests/test_slots.py
+  s_88a917d1b8af4f::t_9f485712b93c26 393-401
+  s_88a917d1b8af4f::t_951460a01b6ae6 344-392
+scripts/tests/test_doctor.py
+  s_88a917d1b8af4f::t_9f485712b93c26 11,49
+scripts/changed_coverage.py
+  s_88a917d1b8af4f::t_951460a01b6ae6 12-13,15-16,176-178,187-188,203
+  s_88a917d1b8af4f::t_9f485712b93c26 137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "14706d2ed5d7ba8c56efbf291ffd288181ae183d",
+  "prompts": {},
+  "sessions": {
+    "s_7d7735b4bd31f2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9800ebbd-ad6f-4b13-aee1-a3c5dcacf9df",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    },
+    "s_88a917d1b8af4f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42269b8e-1233-4910-a199-13edf0cc876d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
