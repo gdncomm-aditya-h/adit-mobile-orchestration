@@ -1,0 +1,142 @@
+<svg viewBox="0 0 1260 590" width="1260" height="590" role="img" xmlns="http://www.w3.org/2000/svg" aria-label="Helicopter view of the ticket flow with optional Jenkins phases: plan draft, implementation, and review can run on the Jenkins AI cloud agent, while enrichment, approval, verify, draft PR and watching stay on the laptop">
+<style>
+:root{--bg:#f3f5f8;--surface:#fff;--line:#c4ccd6;--fg:#18202a;--muted:#5a6878;--team:#2457c5;--own:#0b7a6b;--sp:#6b46c1;--pt:#b0397f;--ag:#6d6f12;--warn:#b86e00;--bad:#c0392b;--ok:#1f8a4c;--tool:#4b5968;--sans:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1319;--surface:#161c24;--line:#2d3743;--fg:#e3e9f0;--muted:#92a0b0;--team:#7fa6ff;--own:#4fd1bd;--sp:#b79cff;--pt:#ff9ad0;--ag:#c9cd5b;--warn:#f0b04a;--bad:#ff8a7a;--ok:#5fd38d;--tool:#a9b6c4}}
+
+svg text{font-family:var(--sans)}
+.tx{font-size:11.5px;fill:var(--fg)}
+.node{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.nt{font-size:13px;font-weight:600;fill:var(--fg)}
+.ns{font-size:11px;fill:var(--muted)}
+.gu{fill:color-mix(in srgb,var(--warn) 28%,var(--surface));stroke:var(--warn);stroke-width:1.8}
+.ga{fill:var(--surface);stroke:var(--warn);stroke-width:1.8;stroke-dasharray:5 3}
+.ln{stroke:var(--muted);stroke-width:1.5;fill:none}.arh{fill:var(--muted)}
+.dash{stroke:var(--line);stroke-width:1.2;stroke-dasharray:3 3}
+.trunk{stroke:var(--line);stroke-width:1.2}
+.hair{stroke:var(--line);stroke-width:1;opacity:.55;stroke-dasharray:2 4}
+.pin{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.br{stroke:var(--line);stroke-width:2}
+.ph{font-size:10.5px;letter-spacing:.08em;fill:var(--muted);font-weight:600}
+.band-bad{fill:color-mix(in srgb,var(--bad) 22%,var(--surface));stroke:var(--bad)}
+.band-ok{fill:color-mix(in srgb,var(--ok) 22%,var(--surface));stroke:var(--ok)}
+.band-off{fill:var(--surface);stroke:var(--line)}
+.bandt{font-size:10px;font-weight:600;letter-spacing:.06em;fill:var(--fg)}
+.bl{fill:var(--bad)}.blt{font-size:11px;font-weight:600;fill:#fff}
+.note{font-size:11px;font-style:italic;fill:var(--muted)}
+.opt{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.optg{fill:color-mix(in srgb,var(--warn) 10%,var(--surface));stroke:var(--warn);stroke-width:1.5}
+.optb{fill:color-mix(in srgb,var(--bad) 12%,var(--surface));stroke:var(--bad);stroke-width:1.5}
+.chip{--c:var(--tool)}
+.chip.team{--c:var(--team)}.chip.pt{--c:var(--pt)}.chip.ag{--c:var(--ag)}.chip.own{--c:var(--own)}.chip.sp{--c:var(--sp)}.chip.hook{--c:var(--bad)}.chip.hook0{--c:var(--muted)}.chip.hookok{--c:var(--ok)}
+.chip rect{fill:color-mix(in srgb,var(--c) 13%,var(--surface));stroke:var(--c);stroke-width:1.3}
+.chip text{fill:var(--c);font:500 11px var(--mono)}
+.ttl{font-size:20px;font-weight:600;fill:var(--fg)}
+.lg{font-size:11px;fill:var(--muted)}
+
+.jn{fill:color-mix(in srgb,var(--team) 8%,var(--surface));stroke:var(--team);stroke-width:1.5;stroke-dasharray:5 3}
+.loc{fill:color-mix(in srgb,var(--own) 12%,var(--surface));stroke:var(--own);stroke-width:2.2}
+.lane{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.lane-j{fill:color-mix(in srgb,var(--team) 5%,var(--surface));stroke:var(--line);stroke-width:1.2}
+.lane-m{fill:color-mix(in srgb,var(--own) 4%,var(--surface));stroke:var(--line);stroke-width:1.2}
+.lnj{stroke:var(--team);stroke-width:1.5;fill:none;stroke-dasharray:5 3}.arj{fill:var(--team)}
+.tag{font-size:9.5px;font-weight:700;letter-spacing:.06em;fill:var(--own)}
+.tagj{font-size:9.5px;font-weight:700;letter-spacing:.06em;fill:var(--team)}
+.orl{font-size:10px;font-weight:600;letter-spacing:.08em;fill:var(--team)}
+</style>
+<rect width="1260" height="590" fill="var(--surface)"/>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" class="arh"/></marker><marker id="aj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" class="arj"/></marker></defs>
+<text x="24" y="30" class="ttl">Ticket flow with optional Jenkins phases</text>
+<text x="24" y="50" class="note">Each phase runs on your laptop by default. Plan draft, implementation and review can be sent to the Jenkins AI cloud agent instead.</text>
+<rect x="18" y="62" width="1226" height="108" class="lane"/>
+<text x="30" y="114.0" class="ph">YOU</text>
+<rect x="18" y="170" width="1226" height="160" class="lane-m"/>
+<text x="30" y="248.0" class="ph">YOUR MAC</text>
+<text x="30" y="263.0" class="note">skills, slots, Xcode</text>
+<rect x="18" y="330" width="1226" height="144" class="lane-j"/>
+<text x="30" y="400.0" class="ph">JENKINS CLOUD</text>
+<text x="30" y="415.0" class="note">optional, no Xcode</text>
+<rect x="130" y="80" width="138" height="72" rx="6" class="node"/>
+<text x="140" y="102" class="nt">Choose backends</text>
+<text x="140" y="118" class="ns">per phase: laptop</text>
+<text x="140" y="132" class="ns">or Jenkins</text>
+<rect x="446" y="80" width="138" height="72" rx="6" class="node"/>
+<text x="456" y="102" class="nt">Approve plan</text>
+<text x="456" y="118" class="ns">one click, as today</text>
+<rect x="130" y="200" width="138" height="100" rx="6" class="node"/>
+<text x="140" y="222" class="nt">Preflight</text>
+<text x="140" y="238" class="ns">repo, version, base</text>
+<text x="140" y="252" class="ns">branch, Jira key</text>
+<rect x="288" y="200" width="138" height="100" rx="6" class="node"/>
+<text x="298" y="222" class="nt">Plan draft</text>
+<text x="298" y="238" class="ns">plan-from-ticket,</text>
+<text x="298" y="252" class="ns">local code explore</text>
+<rect x="446" y="200" width="138" height="100" rx="6" class="node"/>
+<text x="456" y="222" class="nt">Enrich plan</text>
+<text x="456" y="238" class="ns">DoD, test cases,</text>
+<text x="456" y="252" class="ns">click tests, review</text>
+<rect x="604" y="200" width="138" height="100" rx="6" class="node"/>
+<text x="614" y="222" class="nt">Implement, audit</text>
+<text x="614" y="238" class="ns">sub-agent, codegen</text>
+<text x="614" y="252" class="ns">skills, 2 fix rounds</text>
+<rect x="762" y="200" width="138" height="100" rx="6" class="loc"/>
+<text x="772" y="216" class="tag">ALWAYS LOCAL</text>
+<text x="772" y="234" class="nt">Verify</text>
+<text x="772" y="250" class="ns">build, unit, UI and</text>
+<text x="772" y="264" class="ns">click tests, gates</text>
+<rect x="920" y="200" width="138" height="100" rx="6" class="node"/>
+<text x="930" y="222" class="nt">Draft PR</text>
+<text x="930" y="238" class="ns">gate, Jira evidence,</text>
+<text x="930" y="252" class="ns">slot release</text>
+<rect x="1078" y="200" width="138" height="100" rx="6" class="node"/>
+<text x="1088" y="222" class="nt">Review, fix, watch</text>
+<text x="1088" y="238" class="ns">reply-pr-comments,</text>
+<text x="1088" y="252" class="ns">pr-watch</text>
+<rect x="288" y="356" width="138" height="88" rx="6" class="jn"/>
+<text x="298" y="372" class="tagj">JENKINS</text>
+<text x="298" y="390" class="nt">PLAN</text>
+<text x="298" y="406" class="ns">plan.txt in Jira</text>
+<text x="298" y="420" class="ns">project.type=ios</text>
+<rect x="604" y="356" width="138" height="88" rx="6" class="jn"/>
+<text x="614" y="372" class="tagj">JENKINS</text>
+<text x="614" y="390" class="nt">IMPLEMENTATION</text>
+<text x="614" y="406" class="ns">pushes ai/&lt;KEY&gt;,</text>
+<text x="614" y="420" class="ns">never compiled</text>
+<rect x="1078" y="356" width="138" height="88" rx="6" class="jn"/>
+<text x="1088" y="372" class="tagj">JENKINS</text>
+<text x="1088" y="390" class="nt">REVIEW, FIX_*</text>
+<text x="1088" y="406" class="ns">code review,</text>
+<text x="1088" y="420" class="ns">comment and conflict</text>
+<text x="1088" y="434" class="ns">fixes</text>
+<path d="M566 88 L574 96 L566 104 L558 96 Z" class="gu"/>
+<line x1="268" y1="250" x2="288" y2="250" class="ln" marker-end="url(#ar)"/>
+<line x1="426" y1="250" x2="446" y2="250" class="ln" marker-end="url(#ar)"/>
+<line x1="584" y1="250" x2="604" y2="250" class="ln" marker-end="url(#ar)"/>
+<line x1="742" y1="250" x2="762" y2="250" class="ln" marker-end="url(#ar)"/>
+<line x1="900" y1="250" x2="920" y2="250" class="ln" marker-end="url(#ar)"/>
+<line x1="1058" y1="250" x2="1078" y2="250" class="ln" marker-end="url(#ar)"/>
+<line x1="199" y1="152" x2="199" y2="200" class="ln" marker-end="url(#ar)"/>
+<line x1="515" y1="200" x2="515" y2="152" class="ln" marker-end="url(#ar)"/>
+<line x1="357" y1="300" x2="357" y2="356" class="lnj" marker-start="url(#aj)" marker-end="url(#aj)"/>
+<text x="365" y="332.0" class="orl">OR</text>
+<line x1="673" y1="300" x2="673" y2="356" class="lnj" marker-start="url(#aj)" marker-end="url(#aj)"/>
+<text x="681" y="332.0" class="orl">OR</text>
+<line x1="1147" y1="300" x2="1147" y2="356" class="lnj" marker-start="url(#aj)" marker-end="url(#aj)"/>
+<text x="1155" y="332.0" class="orl">OR</text>
+<path d="M426 420 H436 V275 H446" class="lnj" marker-end="url(#aj)" style="stroke-linejoin:round"/>
+<path d="M742 420 H752 V275 H762" class="lnj" marker-end="url(#aj)" style="stroke-linejoin:round"/>
+<text x="766" y="382" class="note">No Xcode in the pod:</text>
+<text x="766" y="396" class="note">no build, no tests,</text>
+<text x="766" y="410" class="note">no simulator</text>
+<text x="24" y="502" class="note">Dashed blue arrows hand the Jenkins result back to the laptop: the plan lands in Jira, the code lands on ai/&lt;KEY&gt;.</text>
+<text x="24" y="520" class="note">Open: Jenkins opens its own PR before verify runs, so the verified draft-PR gate needs a rule for that path.</text>
+<rect x="24" y="548" width="20" height="14" rx="3" class="node"/>
+<text x="52" y="560" class="lg">laptop phase</text>
+<rect x="150" y="548" width="20" height="14" rx="3" class="jn"/>
+<text x="178" y="560" class="lg">Jenkins phase, optional</text>
+<rect x="330" y="548" width="20" height="14" rx="3" class="loc"/>
+<text x="358" y="560" class="lg">always local</text>
+<path d="M464 548 L472 555 L464 562 L456 555 Z" class="gu"/>
+<text x="478" y="560" class="lg">gate, you decide</text>
+<line x1="590" y1="555" x2="612" y2="555" class="lnj" marker-end="url(#aj)"/>
+<text x="618" y="560" class="lg">handed back or swapped</text>
+</svg>
