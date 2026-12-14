@@ -35,7 +35,7 @@ Cheap and decisive: nothing below this section runs when there is nothing to run
 - Both sets empty: return `no case covers <uncoveredFiles>` and go straight to section 11. Do not touch the simulator, proof folder, Test Batch, prepare or build.
 
 ## 4. Simulator
-- UDID given (slot simulator, already booted by the flow): `test-forge device` shows the current choice. A different one and a run or batch is in progress (`status` says so): `unavailable: TestForge is busy on another simulator`. Otherwise `test-forge device <udid>`; remember the previous UDID to restore it in section 11.
+- UDID given (slot simulator): boot it first when `xcrun simctl list devices` shows it as `Shutdown`: `xcrun simctl boot <udid>`, then `xcrun simctl bootstatus <udid> -b` (waits until it is ready). A boot that fails: `unavailable: <its error>`. Then `test-forge device` shows the current choice. A different one and a run or batch is in progress (`status` says so): `unavailable: TestForge is busy on another simulator`. Otherwise `test-forge device <udid>`; remember the previous UDID to restore it in section 11.
 - No UDID: `test-forge sim`. No QA clone yet: `test-forge sim create`. Not booted: `test-forge sim boot`.
 Failure of `sim`: `unavailable: <its error>`.
 
