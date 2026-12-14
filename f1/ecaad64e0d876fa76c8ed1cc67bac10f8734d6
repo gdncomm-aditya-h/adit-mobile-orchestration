@@ -1,0 +1,30 @@
+docs/superpowers/specs/2026-12-14-jenkins-integration-design.md
+  s_ff67c7b2b664c1::t_14ee9744d7d220 1-106,108,111-113,116,141-142,144-148,152-162
+  s_ff67c7b2b664c1::t_9b9731aeedbf61 117-140,143
+  s_ff67c7b2b664c1::t_977388230df902 149-151
+  s_ff67c7b2b664c1::t_19485092f34a30 107,109-110,114
+  s_ff67c7b2b664c1::t_21148a61a1b1e0 115
+assets/jenkins-integration-detection.html
+  s_ff67c7b2b664c1::t_df211aaa03fe8c 1-118
+assets/jenkins-integration-takeover.html
+  s_ff67c7b2b664c1::t_df211aaa03fe8c 1-80,82-112
+  s_ff67c7b2b664c1::t_bace53c13ee073 81
+assets/jenkins-integration-plan-phase.html
+  s_ff67c7b2b664c1::t_df211aaa03fe8c 1-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "f1ecaad64e0d876fa76c8ed1cc67bac10f8734d6",
+  "prompts": {},
+  "sessions": {
+    "s_ff67c7b2b664c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e9f29f4-a1e8-42ba-841e-9a3f7e31e3ca",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
