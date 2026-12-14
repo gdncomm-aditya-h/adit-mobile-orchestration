@@ -135,7 +135,7 @@ def check_testforge():
     """Optional: TestForge replays recorded QA cases for ios-orchestration-testforge-verify. Never a blocker."""
     d = testforge_dir()
     if d is None:
-        return [("testforge", "not installed", "optional. Install: open Claude Code and follow INSTALLATION.md in gdncomm/blibli-testforge")]
+        return [("testforge", "not installed", "optional. ios-orchestration-testforge-verify offers to install it (INSTALLATION.md in gdncomm/blibli-testforge)")]
     try:
         with socket.create_connection(("127.0.0.1", TESTFORGE_PORT), timeout=0.5):
             up = True
