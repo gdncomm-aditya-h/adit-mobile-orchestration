@@ -1,0 +1,25 @@
+skills/ios-orchestration-verify-ticket/SKILL.md
+  s_60a0f53134c38d::t_4be5ce7e4d707a 48
+scripts/doctor.py
+  s_60a0f53134c38d::t_4be5ce7e4d707a 138
+skills/ios-orchestration-testforge-verify/SKILL.md
+  s_60a0f53134c38d::t_4be5ce7e4d707a 17-21
+CHANGELOG.md
+  s_60a0f53134c38d::t_529e308543692e 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "b175af44f2902d83b0047155cf4e4171df96c9da",
+  "prompts": {},
+  "sessions": {
+    "s_60a0f53134c38d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3ada96f2-51fc-45a4-9912-cf14c3494c1f",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
