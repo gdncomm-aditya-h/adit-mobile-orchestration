@@ -1,0 +1,20 @@
+docs/superpowers/plans/2026-12-14-jenkins-integration.md
+  s_ff67c7b2b664c1::t_0c6d597b4d6978 1-42,44-134
+  s_ff67c7b2b664c1::t_02148dca9efdd1 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "ee1659ac34bb62a268d64cdeb5287d81ad0cdc06",
+  "prompts": {},
+  "sessions": {
+    "s_ff67c7b2b664c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e9f29f4-a1e8-42ba-841e-9a3f7e31e3ca",
+        "model": "unknown"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
