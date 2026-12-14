@@ -72,6 +72,12 @@ class PureTest(unittest.TestCase):
         res = cc.evaluate({"App/Cart.swift": {1}}, lambda p: {1: None})
         self.assertIsNone(res["percent"])
 
+    def test_deletion_only_file_without_data_is_ignored_but_added_lines_without_data_still_count(self):
+        res = cc.evaluate({"App/Gone.swift": set()}, lambda p: None)
+        self.assertEqual((res["no_data"], res["percent"]), ([], None))  # status n/a, exit 0
+        res = cc.evaluate({"App/Gone.swift": set(), "App/New.swift": {1}}, lambda p: None)
+        self.assertEqual(res["no_data"], ["App/New.swift"])  # status not_measured
+
     def test_file_without_coverage_data_is_listed_apart_and_not_counted(self):
         cov = {"App/Pay.swift": {1: 1, 2: 1}}
         res = cc.evaluate({"App/Pay.swift": {1, 2}, "Other/New.swift": set(range(1, 201))}, lambda p: cov.get(p))

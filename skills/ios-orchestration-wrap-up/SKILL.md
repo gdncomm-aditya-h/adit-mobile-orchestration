@@ -24,7 +24,7 @@ Read the ticket with `getJiraIssue` (Atlassian MCP; `discover` if a tool is not 
 ## 3. Clean up
 1. `python3 <scripts>/ticket_gate.py clear <KEY>` (safe when nothing is armed).
 2. `python3 <scripts>/ticket_slots.py --repo <repo> release <KEY> --dirty-action discard`, run inside a checkout of that repo (it prints `no slot held` when the slot is already free, which is fine; it keeps the warm worktree and DerivedData of an app repo for the next ticket, and removes a clean package worktree). Leftover uncommitted changes in the slot are discarded here, and only here, because step 1 confirmed the PR is merged. `discard` saves a patch to `<pool>/.jira-archive` first and never touches DerivedData or packages: put the patch path in the report. If it cannot save the patch it discards nothing: report that and name the files.
-3. Archive the plan: move `~/.claude/ios-ticket-flow/plans/<KEY>-*.md` to `~/.claude/ios-ticket-flow/plans/done/`. Leave `evidence/<KEY>/` where it is.
+3. Archive the plan: move `~/.claude/ios-ticket-flow/plans/<KEY>-*.md` to `~/.claude/ios-ticket-flow/plans/done/`. Leave `evidence/<KEY>/` where it is. When `~/.claude/ios-ticket-flow/evidence` is above 5 GB (`du -sk`), add one line to the report that points to `/ios-orchestration-clean`; delete nothing.
 
 ## 4. Report
 One short block: PR and merge time, the Jira line, slot released or kept (and why), plan archived.

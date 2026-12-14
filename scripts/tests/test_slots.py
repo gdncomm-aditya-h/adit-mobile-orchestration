@@ -213,6 +213,14 @@ class PoolTest(unittest.TestCase):
         self.wgit(wt, "fetch", "-q", "--prune")
         self.assertTrue(self.state(repo)[0]["merged"])
 
+    def test_state_merged_when_remote_branch_deleted_and_nothing_pruned(self):
+        repo = self.app_repo()
+        wt = self.acquire_slot(repo)
+        branch = "jane/improvement/IOS-1"
+        self.wgit(wt, "push", "-q", "-u", "origin", branch)
+        self.wgit(repo, "push", "-q", "origin", "--delete", branch)
+        self.assertTrue(self.state(repo)[0]["merged"])  # state prunes by itself
+
     def test_state_not_merged_for_branch_without_own_commits_once_base_moves_on(self):
         repo = self.app_repo()
         wt = self.acquire_slot(repo)
@@ -321,6 +329,65 @@ class PoolTest(unittest.TestCase):
         self.assertTrue(out["worktree"].endswith("worktrees/blue-utils/IOS-9"))
         self.run_slots(repo, "release", "IOS-9")
         self.assertFalse(Path(out["worktree"]).exists())
+
+    def cache_slot(self):
+        repo = self.app_repo()
+        wt = self.acquire_slot(repo)
+        exclude = Path(self.wgit(wt, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        exclude.write_text(exclude.read_text() + "DerivedData/\nSwiftPackages/\n")  # ignored in a real slot
+        for name in ("DerivedData", "SwiftPackages"):
+            (wt / name).mkdir()
+            (wt / name / "f.bin").write_bytes(b"x" * 10)
+        return repo, wt
+
+    def test_clean_cache_clears_only_the_caches_of_a_free_slot(self):
+        repo, wt = self.cache_slot()
+        self.run_slots(repo, "release", "IOS-1")
+        r = self.run_slots(repo, "clean-cache", "a")
+        self.assertIn("freed 20 bytes", r.stdout)
+        self.assertFalse((wt / "DerivedData").exists() or (wt / "SwiftPackages").exists())
+        self.assertTrue((wt / "App.xcodeproj").is_dir())
+
+    def test_clean_cache_refuses_a_claimed_slot(self):
+        repo, wt = self.cache_slot()
+        r = self.run_slots(repo, "clean-cache", "a", check=False)
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("claimed by IOS-1", r.stderr)
+        self.assertTrue((wt / "DerivedData").exists())
+
+    def test_clean_cache_refuses_a_dirty_slot(self):
+        repo, wt = self.cache_slot()
+        self.run_slots(repo, "release", "IOS-1")
+        (wt / "new.txt").write_text("n\n")
+        r = self.run_slots(repo, "clean-cache", "a", check=False)
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("uncommitted changes", r.stderr)
+        self.assertTrue((wt / "DerivedData").exists())
+
+    def test_clean_cache_refuses_a_slot_with_an_armed_gate(self):
+        repo, wt = self.cache_slot()
+        self.run_slots(repo, "release", "IOS-1")
+        self.wgit(wt, "switch", "-q", "jane/improvement/IOS-1")
+        marker = self.home / "state" / "gate" / "active" / "IOS-1"
+        marker.parent.mkdir(parents=True)
+        marker.write_text(str(__import__("time").time()))
+        r = self.run_slots(repo, "clean-cache", "a", check=False)
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("gate of IOS-1 is armed", r.stderr)
+
+    def test_package_release_keeps_the_worktree_when_run_from_inside_it(self):
+        repo = make_repo(self.work, "blue-utils", branch="master", files={"Package.swift": 'Package(name: "U")'})
+        git(repo, "config", "url." + str(self.work / "blue-utils-origin.git") + ".insteadOf",
+            "git@github.com:gdncomm/blue-utils.git", e=env(self.home))
+        git(repo, "remote", "set-url", "origin", "git@github.com:gdncomm/blue-utils.git", e=env(self.home))
+        out = json.loads(self.run_slots(repo, "acquire", "IOS-9", "--type", "story", "--base", "master",
+                                        "--prefix", "jane").stdout)
+        wt = Path(out["worktree"])
+        r = self.run_slots(wt, "release", "IOS-9")
+        self.assertIn("worktree kept", r.stdout)
+        self.assertTrue(wt.is_dir())
+        self.run_slots(repo, "release", "IOS-9")
+        self.assertFalse(wt.exists())
 
     def test_unknown_repo_stops_and_asks(self):
         repo = make_repo(self.work, "docs")

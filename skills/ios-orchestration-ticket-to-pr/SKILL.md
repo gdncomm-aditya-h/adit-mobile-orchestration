@@ -78,7 +78,7 @@ Only when the repo is not `gdncomm/BlibliIOSApp` and the verified change is an S
 
 ## 8. Release
 Section 7 runs this before it starts the watcher.
-Run `python3 <scripts>/ticket_gate.py clear <KEY>`, then `python3 <scripts>/ticket_slots.py --repo <repo> release <KEY>` (it keeps the worktree, DerivedData and packages for the next ticket; for a package repo it removes the clean worktree). If the flow stopped early for a blocker, keep the slot and the gate until the engineer decides.
+For a package repo, first leave the ticket's worktree (`ExitWorktree` keeping the folder, or `cd` to the main checkout) and run the release and the watcher from the main checkout, because the release removes that folder. Run `python3 <scripts>/ticket_gate.py clear <KEY>`, then `python3 <scripts>/ticket_slots.py --repo <repo> release <KEY>` (it keeps the worktree, DerivedData and packages for the next ticket; for a package repo it removes the clean worktree). If the flow stopped early for a blocker, keep the slot and the gate until the engineer decides.
 
 Final report: PR URL and draft status, whether the PR watcher is running, Jira comment link, the result table, `needs manual run` items, assumptions, anything skipped, and the mode (`app` or `cli`) the run used.
 
