@@ -1,0 +1,48 @@
+tools/build_diagram.py
+  s_da626c8ed53e9c::t_b080de2de1bdc0 39-40
+skills/ios-orchestration-ticket-to-pr/SKILL.md
+  s_da626c8ed53e9c::t_bb8215c640e105 81
+skills/ios-orchestration-ticket-status/SKILL.md
+  s_da626c8ed53e9c::t_bb8215c640e105 18
+assets/dependency-graph.svg
+  s_da626c8ed53e9c::t_b080de2de1bdc0 1,33,43,179-180,185-186,188-189,191-192,198-199,201-202,204-205,211-212,214,216-217,222-223,225-226,228-229,237,239-240,248-249,251-252,257-258,260-286
+scripts/tests/test_slots.py
+  s_da626c8ed53e9c::t_bb8215c640e105 216-223,333-390
+  s_da626c8ed53e9c::t_882bc2eb8bc40c 391
+scripts/tests/test_skill_text.py
+  s_da626c8ed53e9c::t_bb8215c640e105 1-26
+skills/ios-orchestration-reply-pr-comments/SKILL.md
+  s_da626c8ed53e9c::t_bb8215c640e105 19
+skills/ios-orchestration-review-open-prs/SKILL.md
+  s_da626c8ed53e9c::t_bb8215c640e105 3-4,30,42,50,85-87,89,96,104,129,152-153,174,176,200
+scripts/clean.py
+  s_da626c8ed53e9c::t_bb8215c640e105 1-185
+scripts/tests/test_changed_coverage.py
+  s_da626c8ed53e9c::t_bb8215c640e105 75-80
+scripts/tests/test_clean.py
+  s_da626c8ed53e9c::t_bb8215c640e105 1-115
+skills/ios-orchestration-wrap-up/SKILL.md
+  s_da626c8ed53e9c::t_bb8215c640e105 27
+scripts/changed_coverage.py
+  s_da626c8ed53e9c::t_bb8215c640e105 94-95
+scripts/ticket_slots.py
+  s_da626c8ed53e9c::t_bb8215c640e105 320,346,409-411,440-482,518-519,531-532,540
+skills/ios-orchestration-clean/SKILL.md
+  s_da626c8ed53e9c::t_bb8215c640e105 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "df47bd5766f1c14404f2b1256dd506dfc60a1c84",
+  "prompts": {},
+  "sessions": {
+    "s_da626c8ed53e9c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66998925-e3ac-42f4-8d03-bd38b9a35375",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
