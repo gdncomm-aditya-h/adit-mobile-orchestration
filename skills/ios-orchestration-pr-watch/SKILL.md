@@ -21,13 +21,13 @@ Rules: never merge, never mark a PR ready, never force push, never push from a b
    - watch from draft (react to everything now, and report `ready` when the PR leaves draft) or from ready (stay silent on a draft except merged and closed). Default: draft;
    - how long: 2 hours (7200), 8 hours (28800) or until merged (604800, which is 7 days). Default: 8 hours.
    When started by `ticket-to-pr`, ask nothing and use draft and 8 hours.
-4. Compute the deadline once (`echo $(( $(date +%s) + CAP ))`) and the start time in UTC (`date -u +%Y-%m-%dT%H:%M:%SZ`), and keep both as literal values in your notes. Shell variables do not survive between commands, so every later command uses the literal deadline number. For each PR run `bash <scripts>/pr_watch.sh <PR> --repo <repo> --from <draft|ready> --timeout <CAP> --since <start time>` with `run_in_background: true`. Do not poll the output files and do not start a second copy for the same PR.
+4. Compute the deadline once (`echo $(( $(date +%s) + CAP ))`) and the start time in UTC (`date -u +%Y-%m-%dT%H:%M:%SZ`), and keep both as literal values in your notes. Shell variables do not survive between commands, so every later command uses the literal deadline number. For each PR run `bash <scripts>/pr_watch.sh <PR> --repo <repo> --from <draft|ready> --timeout <min(CAP, 7000)> --since <start time>` with `run_in_background: true` and the Bash `timeout` set to its maximum, `7200000`. The Bash tool kills a background command after 30 minutes by default and after 2 hours at most, so a watcher is never started for longer than 7000 seconds; the cap is kept by restarting it (section 2). Do not poll the output files and do not start a second copy for the same PR.
 5. Say in one line what runs and when it stops, for example "watching 3 PRs for 2h, stops on merge, close or time". You will be woken on an event.
 
 The cap holds across restarts: every restart below uses the time that is left, never a fresh full cap.
 
 ## 2. React to the event
-A watcher prints one JSON line `{"event", "pr", "repo", "detail"}` and exits. Events from different PRs are handled one at a time, in the order they wake you. Handle the event, then start that PR's watcher again unless the event ends the watch. To restart: `echo $(( <deadline number> - $(date +%s) ))` gives the seconds that remain. If the remaining time is 0 or less, report that the cap is reached for this PR and stop. Otherwise pass `--timeout <remaining seconds>` and `--since` set to the UTC time you received the event line, and keep the same `--from`.
+A watcher prints one JSON line `{"event", "pr", "repo", "detail"}` and exits. Events from different PRs are handled one at a time, in the order they wake you. Handle the event, then start that PR's watcher again unless the event ends the watch. To restart: `echo $(( <deadline number> - $(date +%s) ))` gives the seconds that remain. If the remaining time is 0 or less, report that the cap is reached for this PR and stop. Otherwise pass `--timeout <min(remaining seconds, 7000)>`, the same Bash `timeout` of `7200000`, and `--since` set to the UTC time you received the event line, and keep the same `--from`.
 
 | Event | Action |
 |---|---|
@@ -36,9 +36,9 @@ A watcher prints one JSON line `{"event", "pr", "repo", "detail"}` and exits. Ev
 | `ci_fail` | `detail` lists the failing checks. Read the failing log (`gh run view --log-failed` or the check's URL). A failure caused by this PR's change: fix it in the `pr-reply` worktree the way `reply-pr-comments` does, push (non-force), watch again. A flaky or infrastructure failure (runner lost, network, simulator boot): re-run it once with `gh run rerun --failed`; if it fails again, stop and report. After 2 fix rounds, stop and report. |
 | `dirty` | Sync with the base: in the `pr-reply` worktree run `git merge origin/<base>` (the gate allows it). A clean merge: push and watch again. Real conflicts in files you cannot resolve with confidence: stop, list the files, ask the engineer. |
 | `ready` | The engineer marked the PR ready. Report it in one line and keep watching (comments and approval still matter). |
-| `merged` | Run `ios-orchestration-wrap-up <KEY> --pr <PR>` and stop watching this PR. |
+| `merged` | Run `ios-orchestration-wrap-up <KEY> --repo <repo> --pr <PR>` (both from the watcher's JSON line) and stop watching this PR. |
 | `closed` | Report "closed without merge" and stop watching this PR. Do not touch the ticket. |
-| `timeout` | Report that the watch for this PR ended at the chosen cap and that `/ios-orchestration-pr-watch <PR>` starts it again. Stop watching this PR. |
+| `timeout`, or the command ended with no JSON line (killed by the Bash tool) | One run ended, not the watch. While time remains before the deadline, restart as above and say nothing. Once the deadline has passed, report that the watch for this PR ended at the chosen cap and that `/ios-orchestration-pr-watch <PR>` starts it again, and stop watching this PR. |
 | `error` | Show `detail` (`gh` failed three times in a row, usually auth or network). Stop watching this PR. |
 
 The skill ends when no watcher is left. Watchers live in this session only: closing the session stops them.

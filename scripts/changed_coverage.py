@@ -9,9 +9,11 @@ the run-tests report hides with `-b` (views, routers, constants, DTOs, plain mod
 remaining changed line comes from `xcrun xccov view --archive --file`. Lines the compiler does not count
 (comments, braces, declarations) are ignored, so the result is covered / executable changed lines.
 Files the result bundle has no data for (another module, an extension target) are listed as no-data and left out
-of the percentage: the run did not measure them, so they are a warning, not a failure.
+of the percentage when other files were measured: they are a warning, not a failure. When nothing at all was
+measured (every counted file has no data) the check is `not_measured` and exits 2, never a pass.
 
-Exit: 0 at or above --min, or when no changed line can be unit tested; 1 below --min; 2 on an error.
+Exit: 0 at or above --min, or when no changed line can be unit tested; 1 below --min; 2 on an error or when nothing
+was measured.
 
 shortcut: the business-logic file filter is read from run-tests' generate_report.py by AST; if that file
 moves or changes shape the filter is skipped (and said so) and every production file counts, upgrade to a
@@ -132,7 +134,7 @@ def run(cmd, cwd, check=True):
 def changed_lines(repo, base):
     root = run(["git", "rev-parse", "--show-toplevel"], repo).strip()
     merge_base = run(["git", "merge-base", base, "HEAD"], root).strip()
-    changed = parse_diff(run(["git", "-c", "core.quotepath=off", "diff", "-U0", "--no-color", "--no-ext-diff", merge_base, "--", "*.swift"], root))
+    changed = parse_diff(run(["git", "-c", "core.quotepath=off", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", merge_base, "--", "*.swift"], root))
     for rel in run(["git", "ls-files", "-z", "--others", "--exclude-standard", "--", "*.swift"], root).split("\0"):
         if rel:
             with open(os.path.join(root, rel), errors="replace") as f:
@@ -171,7 +173,9 @@ def main(argv=None):
         return 2
     res["min"] = args.min
     res["business_filter"] = exclude is not None
-    if res["percent"] is None:
+    if res["percent"] is None and res["no_data"]:
+        res["status"] = "not_measured"
+    elif res["percent"] is None:
         res["status"] = "n/a"
     else:
         res["status"] = "pass" if res["covered"] * 100 >= args.min * res["executable"] else "fail"
@@ -180,6 +184,8 @@ def main(argv=None):
     else:
         if res["status"] == "n/a":
             print("changed-line coverage: n/a, no changed line can be unit tested")
+        elif res["status"] == "not_measured":
+            print("changed-line coverage: NOT MEASURED, the result bundle has no data for any changed file")
         else:
             print(f"changed-line coverage: {res['percent']:.1f}% ({res['covered']}/{res['executable']}), "
                   f"min {args.min:g}%: {res['status'].upper()}")
@@ -194,7 +200,7 @@ def main(argv=None):
             print(f"  skipped as non-business: {', '.join(s['path'].rsplit('/', 1)[-1] for s in res['skipped'])}")
         if not exclude:
             print("  note: business-logic filter unavailable, every changed production file counted")
-    return 1 if res["status"] == "fail" else 0
+    return {"fail": 1, "not_measured": 2}.get(res["status"], 0)
 
 
 if __name__ == "__main__":

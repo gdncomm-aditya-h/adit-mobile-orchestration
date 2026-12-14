@@ -341,6 +341,64 @@ class PoolTest(unittest.TestCase):
         _, pool2, _ = ticket_slots.pool_dirs("gdncomm/Other", repo)
         self.assertEqual(pool2, self.work / "worktrees" / "Other")
 
+    def test_device_pick_ignores_list_order_and_never_takes_an_ipod(self):
+        rt = {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5", "version": "26.5", "isAvailable": True,
+              "supportedDeviceTypes": [{"identifier": i} for i in ("d16", "d15", "d6s")]}
+        types = [{"name": "iPhone 16 Pro", "identifier": "d16", "productFamily": "iPhone", "minRuntimeVersion": 800},
+                 {"name": "iPhone 17 Pro", "identifier": "d17", "productFamily": "iPhone", "minRuntimeVersion": 900},
+                 {"name": "iPhone 15", "identifier": "d15", "productFamily": "iPhone", "minRuntimeVersion": 700},
+                 {"name": "iPhone 6s", "identifier": "d6s", "productFamily": "iPhone", "minRuntimeVersion": 100},
+                 {"name": "iPod touch (7th generation)", "identifier": "dpod", "productFamily": "iPhone",
+                  "minRuntimeVersion": 50}]  # newest first, the oldest device last
+        self.assertEqual(ticket_slots.pick_runtime_and_device([rt], types)[1], "d16")  # 17 Pro is not supported here
+        self.assertEqual(ticket_slots.pick_runtime_and_device([rt], types[::-1])[1], "d16")  # same either way round
+        no_support = {k: v for k, v in rt.items() if k != "supportedDeviceTypes"}
+        self.assertEqual(ticket_slots.pick_runtime_and_device([no_support], types[::-1])[1], "d17")
+
+    def test_dirty_push_of_an_inject_branch_is_refused_before_committing(self):
+        repo = self.app_repo()
+        out = json.loads(self.run_slots(repo, "acquire", "IOS-9", "--type", "inject", "--base", "develop",
+                                        "--prefix", "inject", "--branch", "inject/Foo-IOS-9").stdout)
+        wt = Path(out["worktree"])
+        (wt / "new.txt").write_text("n\n")
+        r = self.run_slots(repo, "release", "IOS-9", "--dirty-action", "push", check=False)
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("never pushed", r.stderr)
+        self.assertEqual(self.wgit(wt, "status", "--porcelain"), "?? new.txt")  # nothing was committed
+        self.assertEqual(self.wgit(wt, "ls-remote", "--heads", "origin", "inject/*"), "")
+
+    def test_acquire_works_without_info_exclude(self):
+        repo = self.app_repo()
+        (repo / ".git/info/exclude").unlink()
+        wt = self.acquire_slot(repo)
+        self.assertIn(".jira-context/", (repo / ".git/info/exclude").read_text())
+        self.assertTrue(wt.is_dir())
+
+    def test_a_crash_during_setup_frees_the_slot_and_exits_4(self):
+        repo = self.app_repo()
+        bin_dir = self.work / "fakebin"
+        bin_dir.mkdir()
+        fake = bin_dir / "xcrun"
+        fake.write_text("#!/bin/sh\necho notjson\n")
+        fake.chmod(0o755)
+        e = env(self.home)
+        e.pop("TICKET_SLOTS_NO_SIM")
+        e["PATH"] = f"{bin_dir}:{e['PATH']}"
+        r = subprocess.run([sys.executable, SLOTS, "acquire", "IOS-10", "--type", "improvement", "--base", "develop",
+                            "--prefix", "jane"], cwd=repo, capture_output=True, text=True, env=e)
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertIn("JSONDecodeError", r.stderr)
+        self.assertEqual(self.acquire_slot(repo, "IOS-11").name, "slot-a")  # the slot is free again
+
+    def test_repo_must_match_the_checkouts_origin(self):
+        repo = self.app_repo("SellerApp")
+        ok = self.run_slots(repo, "--repo", "gdncomm/SellerApp", "pool-dir", check=False)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        for cmd in (("pool-dir",), ("state",), ("status",), ("acquire", "IOS-9", "--type", "inject", "--base", "develop", "--prefix", "inject")):
+            bad = self.run_slots(repo, "--repo", "gdncomm/BlibliIOSApp", *cmd, check=False)
+            self.assertEqual(bad.returncode, 4, cmd)
+            self.assertIn("does not match this checkout's origin (gdncomm/SellerApp)", bad.stderr)
+
     def test_repo_slug(self):
         repo = make_repo(self.work, "r")
         for url, want in (("git@github.com:gdncomm/BlibliIOSApp.git", "gdncomm/BlibliIOSApp"),

@@ -84,6 +84,15 @@ def repo_slug(root):
     return "/".join(parts[-2:]) if len(parts) >= 2 else Path(root).name
 
 
+def repo_for(args, root):
+    """The repo to act on. `--repo` only names it: the folders and git state come from the current checkout, so a
+    `--repo` that is not this checkout's origin would mix one repo's name with another's worktrees. That is a failure."""
+    slug = repo_slug(root)
+    if args.repo and "/" in slug and args.repo.lower() != slug.lower():
+        raise Fail(f"--repo {args.repo} does not match this checkout's origin ({slug}). Run it from a checkout of {args.repo}.")
+    return args.repo or slug
+
+
 def pool_dirs(repo_name, root=None):
     """(main checkout, pool folder, state folder) for this repo."""
     common = run("git", "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=root)
@@ -178,6 +187,8 @@ def dirty_action(wt, pool, slot, key, action):
     if action in ("commit", "push"):
         if not branch:
             raise Fail(f"{label}: detached HEAD, there is no branch to commit to")
+        if action == "push" and branch.startswith("inject/"):  # checked before anything is committed
+            raise Fail(f"{label}: inject/* is a throwaway SDK integration branch and is never pushed. Use commit, stash or discard.")
         run("git", "add", "-A", cwd=wt)
         run("git", "commit", "-m", f"wip: {key or branch} leftover from slot-{slot}", cwd=wt)
         if action == "push":
@@ -210,18 +221,28 @@ def free(st, slot):
         pass
 
 
+def _newest_first(device):
+    """Sort key for a device type, higher is newer: the oldest runtime it needs, then the number in its name."""
+    gen = re.search(r"\d+", device.get("name", ""))
+    return (device.get("minRuntimeVersion", 0), int(gen.group()) if gen else 0)
+
+
 def pick_runtime_and_device(runtimes, devicetypes):
-    """Newest available iOS runtime; iPhone 17 Pro if installed, else the newest iPhone device type."""
+    """Newest available iOS runtime; iPhone 17 Pro if installed, else the newest iPhone the runtime supports.
+    The order of `simctl list` is not relied on, and an iPod touch (listed in the iPhone family) is never chosen."""
     ios = [r for r in runtimes if r.get("isAvailable") and r.get("platform", "iOS") == "iOS"
            and "SimRuntime.iOS" in r.get("identifier", "")]
     if not ios:
         raise Fail("no available iOS simulator runtime (install one in Xcode > Settings > Components)")
     ios.sort(key=lambda r: [int(x) for x in r.get("version", "0").split(".") if x.isdigit()])
-    iphones = [d for d in devicetypes if d.get("productFamily") == "iPhone"]
+    newest = ios[-1]
+    supported = {d.get("identifier") for d in newest.get("supportedDeviceTypes", [])}
+    iphones = [d for d in devicetypes if d.get("productFamily") == "iPhone" and "iPod" not in d.get("name", "")
+               and (not supported or d.get("identifier") in supported)]
     if not iphones:
         raise Fail("no iPhone simulator device type")
-    chosen = next((d for d in iphones if d["name"] == "iPhone 17 Pro"), iphones[-1])
-    return ios[-1]["identifier"], chosen["identifier"]
+    chosen = next((d for d in iphones if d["name"] == "iPhone 17 Pro"), None) or max(iphones, key=_newest_first)
+    return newest["identifier"], chosen["identifier"]
 
 
 def sim_name(repo, slot):
@@ -303,8 +324,10 @@ def setup_app(root, wt, st, slot, args, profile):
     branch = args.branch or f"{args.prefix}/{args.type}/{args.key}"
     check_clean(wt, f"slot-{slot}", branch)
     exclude = Path(run("git", "rev-parse", "--path-format=absolute", "--git-path", "info/exclude", cwd=wt))
-    if ".jira-context/" not in exclude.read_text():
-        exclude.write_text(exclude.read_text().rstrip("\n") + "\n.jira-context/\n")
+    text = exclude.read_text() if exclude.exists() else ""
+    if ".jira-context/" not in text:
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text(text.rstrip("\n") + "\n.jira-context/\n")
     reused = switch_branch(root, wt, branch, args.base)
     ws, app_dir = profile.get("workspace"), profile.get("appDir")
     if ws and app_dir:
@@ -334,7 +357,7 @@ def acquire_package(root, pool, st, args):
 
 def acquire(args):
     root = Path(run("git", "rev-parse", "--show-toplevel"))
-    repo = args.repo or repo_slug(root)
+    repo = repo_for(args, root)
     cfg = flowconfig.load()
     kind = cfg["profile"].get(repo) or repo_profile.detect(root, repo.split("/")[-1])["kind"]
     if kind == "unknown":
@@ -362,6 +385,11 @@ def acquire(args):
             if not mine:
                 free(st, s)
             errors.append(str(e))
+        except Exception as e:  # a crash in setup must not leave the slot claimed
+            if not mine:
+                free(st, s)
+            print(f"acquire failed: slot-{s}: {type(e).__name__}: {e}", file=sys.stderr)
+            sys.exit(4)
     if errors:
         print("acquire failed:\n" + "\n".join(errors) + "\nrun: ticket_slots.py state", file=sys.stderr)
         sys.exit(4)
@@ -371,7 +399,7 @@ def acquire(args):
 
 def release(args):
     root = Path(run("git", "rev-parse", "--show-toplevel"))
-    repo = args.repo or repo_slug(root)
+    repo = repo_for(args, root)
     cfg = flowconfig.load()
     kind = cfg["profile"].get(repo) or repo_profile.detect(root, repo.split("/")[-1])["kind"]
     main, pool, st = pool_dirs(repo, root)
@@ -411,7 +439,7 @@ def recheck_packages(args):
     """Re-run the package check for the slot that holds the ticket. Prints unchanged, downloaded or failed: ...
     Exit 4 on failure. Used after a sync with the base branch and before the first build."""
     root = Path(run("git", "rev-parse", "--show-toplevel"))
-    repo = args.repo or repo_slug(root)
+    repo = repo_for(args, root)
     cfg = flowconfig.load()
     profile = repo_profile.detect(root, repo.split("/")[-1])
     if (cfg["profile"].get(repo) or profile["kind"]) != "app":
@@ -455,16 +483,16 @@ def main():
             release(args)
         elif args.cmd == "pool-dir":
             root = Path(run("git", "rev-parse", "--show-toplevel"))
-            print(pool_dirs(args.repo or repo_slug(root), root)[1])
+            print(pool_dirs(repo_for(args, root), root)[1])
         elif args.cmd == "state":
             root = Path(run("git", "rev-parse", "--show-toplevel"))
-            repo = args.repo or repo_slug(root)
+            repo = repo_for(args, root)
             main, pool, st = pool_dirs(repo, root)
             print(json.dumps(slot_states(main, pool, st, slot_letters(flowconfig.slots_for(flowconfig.load(), repo, "app"))),
                              indent=2))
         else:
             root = Path(run("git", "rev-parse", "--show-toplevel"))
-            repo = args.repo or repo_slug(root)
+            repo = repo_for(args, root)
             cfg = flowconfig.load()
             _, _, st = pool_dirs(repo, root)
             print(status_text(st, slot_letters(flowconfig.slots_for(cfg, repo, "app"))))

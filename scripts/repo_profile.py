@@ -12,6 +12,7 @@ BlibliIOSApp is built in because its layout is fixed and known. Every other repo
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -65,9 +66,16 @@ def find_one(root, pattern, depth=1):
     return hits[0] if hits else None
 
 
+def origin_name(root):
+    """Repo name from `origin` (a worktree slot folder is named `slot-a`, not after the repo); folder name if none."""
+    r = subprocess.run(["git", "-C", str(root), "config", "--get", "remote.origin.url"], capture_output=True, text=True)
+    tail = r.stdout.strip().replace(":", "/").removesuffix(".git").rstrip("/").split("/")[-1] if r.returncode == 0 else ""
+    return tail or Path(root).name
+
+
 def detect(root, repo_name=None):
     root = Path(root)
-    name = repo_name or root.name
+    name = repo_name or origin_name(root)
     if name in KNOWN and (root / KNOWN[name]["appDir"]).is_dir():
         return dict(KNOWN[name], name=name)
     proj = find_one(root, "*.xcodeproj")

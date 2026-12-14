@@ -75,6 +75,37 @@ class GateTest(unittest.TestCase):
         (self.repo / "BlibliMobile-iOS" / "Sub" / "macros" / "m2.json").write_text("changed\n")  # an edit to a reviewed macro is not exempt
         self.assertNotEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
 
+    def test_editing_or_deleting_a_committed_macro_blocks_mark_verified(self):
+        macro = self.repo / "BlibliMobile-iOS" / "macros" / "old.json"
+        macro.parent.mkdir(parents=True)
+        macro.write_text("{}\n")
+        git(self.repo, "add", "-A", e=env(self.home))
+        git(self.repo, "commit", "-q", "-m", "macro", e=env(self.home))
+        for change in (lambda: macro.write_text("changed\n"), macro.unlink):
+            self.cli("clear", "IOS-1")
+            git(self.repo, "checkout", "-q", "--", str(macro), e=env(self.home))
+            self.cli("mark-active", "IOS-1")
+            self.cli("record-review", "IOS-1", "0")
+            change()  # a committed macro was not in the review record: it is not exempt
+            self.assertNotEqual(self.cli("mark-verified", "IOS-1").returncode, 0)
+
+    def test_symlink_and_clean_filter_files_can_be_committed_once_verified(self):
+        env_ = env(self.home)
+        git(self.repo, "config", "filter.up.clean", "tr a-z A-Z", e=env_)
+        git(self.repo, "config", "filter.up.smudge", "cat", e=env_)
+        (self.repo / ".gitattributes").write_text("*.up filter=up\n")
+        git(self.repo, "add", ".gitattributes", e=env_)
+        git(self.repo, "commit", "-q", "-m", "attrs", e=env_)
+        self.cli("mark-active", "IOS-1")
+        (self.repo / "f.up").write_text("abc\n")  # git stores ABC: the blob differs from the disk bytes
+        (self.repo / "link").symlink_to("a.txt")  # git stores the target path
+        self.verify()
+        git(self.repo, "add", "-A", e=env_)
+        self.assertEqual(self.bash("git commit -m x"), "allow")
+        (self.repo / "f.up").write_text("changed\n")  # an edit after verification is still denied
+        git(self.repo, "add", "-A", e=env_)
+        self.assertEqual(self.bash("git commit -m x"), "deny")
+
     def test_macro_exemption_is_anchored_to_the_app_folder(self):
         self.cli("mark-active", "IOS-1")
         self.cli("record-review", "IOS-1", "0")
@@ -336,6 +367,130 @@ class GateTest(unittest.TestCase):
         # a fake cd (no such folder) must not hide that the commit runs in the session cwd
         self.assertEqual(self.bash(f'echo "cd foo" && git commit -m x && cd {other}'), "deny")
         self.assertEqual(self.bash(f"(cd {other} && ls); git commit -m x"), "deny")
+
+    def test_parenthesis_in_a_quoted_message_does_not_deny_another_repo_or_the_verified_ticket(self):
+        self.cli("mark-active", "IOS-1")
+        self.verify()
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main", e=env(self.home))
+        msg = '-m "fix(api): handle null"'
+        self.assertEqual(self.bash(f"cd {other} && git commit {msg}"), "allow")  # unarmed repo, another ticket armed
+        self.assertEqual(self.bash(f"cd {self.repo} && git commit {msg}"), "allow")  # the verified ticket itself
+        self.assertEqual(self.bash(f"(cd {other} && git commit {msg})"), "deny")  # a real subshell hides the folder
+        self.assertEqual(self.bash(f"(cd {other} && ls); git commit {msg}"), "deny")
+        self.assertEqual(self.bash(f"git -C {other} status && git -C {self.repo} push"), "deny")  # names the armed repo
+        self.assertEqual(self.bash(f"cd {other} && git commit {msg} && cd {other}"), "allow")  # one folder only
+        for hide in ("echo $'x'; (cd {o} && git commit -m x)", "echo hi #' ; (cd {o} && git commit -m x)".replace("; (", "\n("),
+                     'echo "a" # \'\n(cd {o} && git commit -m x)'):
+            self.assertEqual(self.bash(hide.format(o=other)), "deny", hide)  # constructs the scan cannot model fail closed
+
+    def test_merge_ready_push_and_pr_are_gated_from_a_checkout_on_another_branch(self):
+        self.cli("mark-active", "IOS-1")  # armed and not verified; the session is in an unarmed repo
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "develop", e=env(self.home))
+        for cmd in ("gh pr merge 3512 --repo o/r --squash", "gh pr ready 5 -R o/r",
+                    "gh api repos/o/r/pulls/5/merge -X PUT",
+                    "gh pr create --repo o/r --head me/feature/IOS-1 --title x --body y",
+                    "git push origin me/feature/IOS-1", "git push origin HEAD:me/feature/IOS-1"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)
+        for cmd in ("gh pr ready 5 -R --undo", "gh pr ready 5 -R o/r --undo", "gh pr ready 5 --undo $(true)",
+                    'gh pr ready 5 --body "--undo"', "echo --undo; gh pr ready 5", "gh pr ready 5 --undo; gh pr ready 6"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)  # --undo must be the flag
+        for cmd in ("gh pr ready 5 --undo", "gh pr ready --repo=o/r 5 --undo", "git push origin me/feature/IOS-2", "git push"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "allow", cmd)
+
+    def test_inject_branches_are_never_pushed_from_another_branch(self):
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "develop", e=env(self.home))  # nothing is armed here
+        for cmd in ("git push origin inject/X", "git push origin HEAD:inject/X", "git push -u origin +refs/heads/inject/X",
+                    "gh pr create --head inject/X --draft", "gh pr create -H me:inject/X --draft"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)
+        self.assertEqual(self.hook("Bash", {"command": "git push origin feature/X"}, cwd=other), "allow")
+        self.assertEqual(self.hook("Bash", {"command": 'git push origin inject/X "'}, cwd=other), "deny")  # unreadable
+
+    def test_a_comment_line_or_hash_does_not_hide_the_command(self):
+        self.cli("mark-active", "IOS-1")  # armed and not verified; the session is in an unarmed repo
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "develop", e=env(self.home))
+        for cmd in ("# open the PR\ngh pr create --head me/feature/IOS-1 --title x --body y",
+                    "# push it\ngit push origin me/feature/IOS-1",
+                    "gh pr create --title Fix#1 --head me/feature/IOS-1 --body y",
+                    "gh pr ready 5 --undo # back to draft\ngh pr ready 6",
+                    "gh api repos/o/r/pulls -f head=me/feature/IOS-1 -f title=x -f base=develop",
+                    "gh api repos/o/r/pulls -F draft=true -f head=o:me/feature/IOS-1 -f title=x"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)
+
+    def test_gh_api_pr_create_with_an_unreadable_body_is_always_denied(self):
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "develop", e=env(self.home))
+        cmd = "gh api repos/o/r/pulls --input body.json"
+        self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny")  # nothing armed: the head may be inject/*
+        self.assertEqual(self.hook("Bash", {"command": 'gh api repos/o/r/pulls -f head=a -f title="x'}, cwd=other), "deny")
+        for cmd2 in ("gh api repos/o/r/pulls -f head=inject/{X,Y} -f title=x", "gh api repos/o/r/pulls -f head=inject/* -f title=x",
+                     "gh api repos/o/r/pulls -f ~/x -f head=a", "gh api repos/o/r/pulls -f head=inject/[X] -f title=x",
+                     "gh api repos/o/r/pulls -f h[e]ad=inject/X -f title=x",
+                     "gh api repos/o/r/pulls -f head=$BR -f title=x", "gh api repos/o/r/pulls -f head=$(echo a) -f title=x"):
+            self.assertEqual(self.hook("Bash", {"command": cmd2}, cwd=other), "deny", cmd2)
+        self.assertEqual(self.hook("Bash", {"command": "gh api repos/o/r/pulls -f head=a -f title=x -f base=develop"},
+                                   cwd=other), "allow")  # fields it can read
+        self.assertEqual(self.hook("Bash", {"command": "gh api repos/o/r/pulls -f head=a -f labels[]=x -f title=x"},
+                                   cwd=other), "allow")  # nested-key syntax stays allowed
+        self.cli("mark-active", "IOS-1")
+        self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny")
+        self.assertEqual(self.hook("Bash", {"command": "gh pr ready 5 --repo=$(id)/x --undo"}, cwd=other), "deny")
+        for cmd in ("gh api repos/o/r/pulls --input=body.json", "gh api repos/o/r/pulls '--input' body.json",
+                    "gh api repos/o/r/pulls -F head=@head.txt -f title=x", "gh api repos/o/r/pulls --field head=@h -f title=x"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)
+        self.assertEqual(self.hook("Bash", {"command": "gh api repos/o/r/pulls -f title=@x --jq .number"}, cwd=other), "deny")  # -f is raw text, but a @ value fails closed
+        self.assertEqual(self.hook("Bash", {"command": "gh api repos/o/r/issues --input body.json"}, cwd=other), "allow")  # not a PR create
+
+    def test_a_comment_line_does_not_hide_an_inject_push(self):
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "develop", e=env(self.home))  # nothing is armed here
+        for cmd in ("# push it\ngit push origin inject/X", "gh api repos/o/r/pulls -f head=inject/X -f title=x"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)
+
+    def test_cd_inside_a_substitution_hides_nothing(self):
+        self.cli("mark-active", "IOS-1")
+        self.verify()
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main", e=env(self.home))
+        (self.repo / "a.txt").write_text("changed after verification\n")  # the armed checkout would now be denied
+        for cmd in (f'echo "$(cd {other} && pwd)"; git commit -m x', f"echo `cd {other} && pwd`; git push",
+                    f'ROOT="$(cd {other} && pwd)"; git commit -m x',
+                    f"echo 'a; cd {other} && git commit -m x"):  # a quote that is never closed
+            self.assertEqual(self.bash(cmd), "deny", cmd)
+
+    def test_a_gated_command_with_a_heredoc_is_denied_while_armed(self):
+        self.cli("mark-active", "IOS-1")
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main", e=env(self.home))  # the session is in an unarmed repo
+        for cmd in ('git commit -m "$(cat <<\'EOF\'\nfix(api): handle null\nEOF\n)"',
+                    f"bash <<'EOF'\ncd {self.repo}\ngit commit -am x\nEOF", "bash <<'EOF'\ngit push\nEOF",
+                    "cat <<E\ndate\nE\ngit commit -am x", 'git commit -m "a<<b"'):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)
+        self.assertEqual(self.hook("Bash", {"command": "cat <<'EOF'\nhello\nEOF"}, cwd=other), "allow")  # not gated
+        self.assertEqual(self.hook("Bash", {"command": "git commit -F msg.txt"}, cwd=other), "allow")
+
+    def test_multi_line_commands_with_backslash_continuations_read_as_one_command(self):
+        self.cli("mark-active", "IOS-1")
+        self.verify()
+        self.assertEqual(self.bash('gh pr create \\\n  --draft --title "x"'), "allow")
+        self.assertEqual(self.bash('gh pr create --draft \\\n  --title "x"'), "allow")
+        self.assertEqual(self.bash('gh pr create \\\n  --title "x"'), "deny")  # no --draft
+        self.assertEqual(self.bash('gh pr create \\\\\n--draft --title "x"'), "deny")  # `\\` is a literal backslash: --draft is a second command
+        self.assertEqual(self.bash('gh pr create --draft \\\n  --title "x"\nls'), "deny")  # a real second command
+        self.assertEqual(self.bash("git commit \\\n  -m x"), "allow")
+        self.assertEqual(self.bash("git push \\\n  origin HEAD"), "allow")
+        self.assertEqual(self.bash('gh api repos/o/r/pulls \\\n  -F draft=true -f title=x'), "allow")
 
     def test_inject_branch_never_pushed(self):
         git(self.repo, "checkout", "-q", "-b", "inject/Blibli-Assets-IOS-1", e=env(self.home))

@@ -17,9 +17,11 @@ While active:
     may not set draft=false. Any MCP server name counts (mcp__<server>__create_pull_request), and the ticket is read
     from the call's `head` branch and the session branch; if they name different tickets and one is armed, it is denied.
   - git commit also needs what is staged to equal what was verified.
+  - A gated command that contains a heredoc (<<) is denied: use `git commit -F <file>` or a plain `-m`.
   - git stash|reset|cherry-pick are always denied. git merge|rebase are denied unless they sync with a remote
     branch (the command names `origin/...`) or continue/abort one.
-Always, even with no active ticket: a branch named inject/* may not be pushed or turned into a PR.
+Always, even with no active ticket: a branch named inject/* may not be pushed or turned into a PR, and a gh api PR create
+whose body comes from a file (--input, a @file field) or cannot be read is denied, since its head cannot be checked.
 The branch is read from the directory the command targets (`git -C <dir>`, `cd <dir>` or `pushd <dir>`), else from the session cwd.
 While a ticket is armed, a gated command that names two different folders is denied, and commit, push and
 gh pr create must stand alone (optionally after `cd <dir> &&`).
@@ -71,23 +73,143 @@ def git(cwd, *args):
     return subprocess.run(["git", "-C", cwd, *args], capture_output=True, check=True).stdout
 
 
+def first_substitution(cmd):
+    """Offset of the first `$(` or backtick that the shell runs (not in single quotes), else None. It runs in a
+    subshell, also inside double quotes, so a `cd` after it is not a `cd` of the shell that runs the gated command."""
+    in_single = in_double = False
+    i = 0
+    while i < len(cmd):
+        c = cmd[i]
+        if in_single:
+            in_single = c != "'"
+        elif c == "\\":
+            i += 1
+        elif c == "'" and not in_double:
+            in_single = True
+        elif c == '"':
+            in_double = not in_double
+        elif c == "`" or (c == "$" and cmd[i + 1:i + 2] == "("):
+            return i
+        i += 1
+    return None
+
+
+def has_subshell(cmd):
+    """True when cmd has a `(` outside quotes: a subshell, whose `cd` does not change the folder of what follows.
+    A parenthesis in a quoted commit message is only text. Fails closed (True) on what this scan does not model:
+    `$'` and `$"` quoting, a `#` that starts a comment, and a quote that is never closed, since each can hide a `(`."""
+    if "$'" in cmd or '$"' in cmd:
+        return True
+    in_single = in_double = False
+    i = 0
+    while i < len(cmd):
+        c = cmd[i]
+        if not in_single and not in_double and c == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|("):
+            return True
+        if in_single:
+            in_single = c != "'"
+        elif c == "\\":
+            i += 1
+        elif c == "'" and not in_double:
+            in_single = True
+        elif c == '"':
+            in_double = not in_double
+        elif c == "(" and not in_double:
+            return True
+        i += 1
+    return in_single or in_double
+
+
 def command_cwd(cmd, cwd):
     """(directory, resolved) for a Bash command: the last `git -C <dir>`, `cd <dir>` or `pushd <dir>` target that
     exists, else the session cwd. resolved is False when a target needs the shell to expand it ($VAR, backticks,
-    globs, ~user) or is an option or `cd -`, or when the command names two different folders: the folder a gated
-    command runs in is then unknown, so it must not trust the answer."""
-    resolved = not any(re.search(r"[$`*?\[{]|^[\"']?(-|~\w)", h) for h in TARGET_DIR.findall(cmd))
+    globs, ~user) or is an option or `cd -`, when the command names two different folders, or when a subshell
+    hides which folder what follows runs in: the folder a gated command runs in is then unknown, so it must not
+    trust the answer."""
+    unreadable = any(re.search(r"[$`*?\[{]|^[\"']?(-|~\w)", h) for h in TARGET_DIR.findall(cmd))
     real = []  # (offset, folder) of the targets that exist; `cd into` in a commit message names no real folder
     for m in TARGET_DIR.finditer(cmd):
         target = Path(cwd) / Path(m.group(1).strip("\"'")).expanduser()
         if target.is_dir():
             real.append((m.start(), str(target.resolve())))
     dirs = [d for _, d in real]
-    if not real or GATED.search(cmd[:real[0][0]]):  # a gated command before the first real target runs in the session cwd
+    sub = first_substitution(cmd)
+    subshell = bool(real) and (has_subshell(cmd)
+                               or (sub is not None and any(m.start() > sub for m in TARGET_DIR.finditer(cmd))))
+    if not real or GATED.search(cmd[:real[0][0]]) or subshell:  # these run in the session cwd
         dirs.insert(0, str(Path(cwd).resolve()))
-    if len(set(dirs)) > 1 or (real and "(" in cmd):  # a subshell's cd does not change the folder of what follows
-        resolved = False
+    resolved = not (unreadable or subshell or len(set(dirs)) > 1)
     return (dirs[-1] if dirs else cwd), resolved
+
+
+def pushed_refs(cmd):
+    """Branch names a command pushes or opens a PR for: the destination of each `git push <remote> <refspec>` and the
+    `--head`/`-H` of `gh pr create`, without `owner:`, `+` or `refs/heads/`. Raises ValueError on an unreadable command."""
+    lex = shlex.shlex(one_line(cmd), posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = ""  # a # is read as text: the shell comment it may start must not hide the command after it
+    tokens = list(lex)
+    names, seg = set(), []
+    for t in tokens + [";"]:
+        if not re.fullmatch(r"[;&|()]+", t):
+            seg.append(t)
+            continue
+        for i, w in enumerate(seg):
+            if w == "git":
+                j = i + 1 + (2 if seg[i + 1:i + 2] == ["-C"] else 0)
+                if seg[j:j + 1] == ["push"]:
+                    positional = [a for a in seg[j + 1:] if not a.startswith("-")]
+                    for ref in positional[1:]:  # the first is the remote
+                        names.add(ref.split(":")[-1].lstrip("+").removeprefix("refs/heads/"))
+            elif seg[i:i + 2] == ["gh", "api"] and any(re.search(r"/pulls(?![\w/-])", a) for a in seg[i + 2:]):
+                for a in seg[i + 2:]:  # `gh api repos/o/r/pulls -f head=<branch>` opens a PR for that branch
+                    m = re.fullmatch(r"(?:-[fF]|--(?:raw-)?field=)?head=(.*)", a)
+                    if m:
+                        names.add(m.group(1).split(":", 1)[-1])
+            elif seg[i:i + 3] == ["gh", "pr", "create"]:
+                args = seg[i + 3:]
+                for k, a in enumerate(args):
+                    m = re.fullmatch(r"(?:--head|-H)(?:=(.*))?", a)
+                    value = (m.group(1) if m and m.group(1) is not None else args[k + 1] if m and k + 1 < len(args) else "")
+                    if m or a.startswith("-H") and len(a) > 2:
+                        names.add((value or a[2:]).split(":", 1)[-1])
+        seg = []
+    return names
+
+
+def ready_is_undo(cmd):
+    """True only for the one plain form `gh pr ready [<pr>] [--repo=<x>] --undo` as the whole command. Anything
+    else that marks a PR ready (a chain, a substitution, `-R <repo>` whose value could be read as a flag, any other
+    flag, the GraphQL mutation) is not an undo. Raises ValueError on an unreadable command."""
+    if "markPullRequestReadyForReview" in cmd or has_substitution(cmd):
+        return False
+    lex = shlex.shlex(one_line(cmd), posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = ""
+    tokens = list(lex)
+    rest = tokens[3:]
+    return (tokens[:3] == ["gh", "pr", "ready"] and rest.count("--undo") == 1
+            and all(a == "--undo" or re.fullmatch(r"--repo=[\w.-]+/[\w.-]+", a) or re.fullmatch(r"[^\W-][\w./:@%+-]*", a)
+                    for a in rest)
+            and sum(not a.startswith("-") for a in rest) <= 1)
+
+
+def api_head_unreadable(cmd):
+    """True when a `gh api` call reads its body from a file the gate cannot see: `--input`, or a field whose value
+    starts with `@`. Found on the shell tokens, not the raw text. Raises ValueError on an unreadable command."""
+    lex = shlex.shlex(one_line(cmd), posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    lex.commenters = ""
+    return has_substitution(cmd) or any(
+        t == "--input" or t.startswith("--input=") or re.search(r"[{}*?$`]|^~", t)
+        or re.search(r"[\[\]]", re.sub(r"^((?:-[fF]|--(?:raw-)?field=)?[\w.-]+)(?:\[\])+=", r"\1=", t)) or re.match(r"(?:-[fF]|--(?:raw-)?field=)?[\w.\[\]-]+=@", t)
+        for t in lex)  # a $VAR, substitution, brace, glob or ~ in a field may expand to the head, so it is unreadable too
+
+
+def one_line(cmd):
+    """cmd with each backslash-newline continuation joined and every other newline turned into `;`, so a command
+    split over several lines reads as one command and a real second line as a second command."""
+    return re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1 ", cmd).replace("\n", ";")  # odd run of backslashes only
 
 
 def _draft_state(tokens):
@@ -105,8 +227,9 @@ def _draft_state(tokens):
 def create_is_draft(cmd):
     """True when every `gh pr create` in cmd carries --draft (or -d) as a flag of its own segment. A flag inside a
     quoted value (--body "use --draft") or in another command (git branch -d) does not count."""
-    lex = shlex.shlex(cmd.replace("\n", ";"), posix=True, punctuation_chars=True)
+    lex = shlex.shlex(one_line(cmd), posix=True, punctuation_chars=True)
     lex.whitespace_split = True
+    lex.commenters = ""  # a # is read as text: the shell comment it may start must not hide the command after it
     tokens = list(lex)
     segments, i = [], 0
     while i < len(tokens):
@@ -127,7 +250,7 @@ def api_create_is_draft(cmd):
     """True when a `gh api .../pulls` create sets draft=true as a field and never draft=false. A JSON --input body is
     unreadable here, so it is not draft."""
     try:
-        tokens = shlex.split(cmd.replace("\n", ";"))
+        tokens = shlex.split(one_line(cmd))
     except ValueError:
         return False
     if "--input" in tokens or any(t.startswith("--input=") for t in tokens):
@@ -176,8 +299,9 @@ def is_standalone(cmd):
     folder after the gate has looked, and no later `cd` or pipe can change what it saw."""
     if has_substitution(cmd):  # a substitution runs other commands before this one; single-quoted text is only text
         return False
-    lex = shlex.shlex(cmd.replace("\n", ";"), posix=True, punctuation_chars=True)
+    lex = shlex.shlex(one_line(cmd), posix=True, punctuation_chars=True)
     lex.whitespace_split = True
+    lex.commenters = ""  # a # is read as text: the shell comment it may start must not hide the command after it
     statements, cur = [], []
     for t in lex:
         if re.fullmatch(r"[;&|()<>]+", t):
@@ -226,6 +350,26 @@ def file_hashes(cwd):
             for p in set(paths)}
 
 
+def blob_ids(cwd, paths):
+    """{path: the blob id git would store} for each path that exists: the clean filter (LFS, line endings) applied
+    for a file, the link target for a symlink. Kept under the key "" of the verified marker (no path is empty)."""
+    root = Path(git(cwd, "rev-parse", "--show-toplevel").decode().strip())
+    out = {}
+    for p in paths:
+        full = root / p
+        if full.is_symlink():
+            out[p] = subprocess.run(["git", "hash-object", "--stdin"], cwd=root, input=os.readlink(full).encode(),
+                                    capture_output=True, check=True).stdout.decode().strip()
+        elif full.is_file():
+            out[p] = git(str(root), "hash-object", "--", p).decode().strip()
+    return out
+
+
+def verified_record(cwd):
+    files = file_hashes(cwd)
+    return {**files, "": blob_ids(cwd, files)}
+
+
 def matches_verified(marker, cwd):
     """True when every file still changed matches what was verified. Files already committed drop out of the list,
     so the verified work can go in over several commits; an edit, or a file added after verification, does not match."""
@@ -237,12 +381,16 @@ def matches_verified(marker, cwd):
         return False
     # `git commit` commits the index: what is staged must be what was verified, not only the file on disk
     staged = git(cwd, "diff", "--cached", "--name-only", "--no-renames", "-z").decode().split("\0")
+    blobs = verified.get("") or {}
     for p in filter(None, staged):
         try:
             blob = git(cwd, "show", f":{p}")
         except subprocess.CalledProcessError:
             blob = b"<gone>"  # staged deletion
-        if verified.get(p) != hashlib.sha256(blob).hexdigest():
+        if p in blobs:  # what git stores can differ from the bytes on disk (symlink, clean filter)
+            if git(cwd, "rev-parse", f":{p}").decode().strip() != blobs[p]:
+                return False
+        elif verified.get(p) != hashlib.sha256(blob).hexdigest():
             return False
     return True
 
@@ -260,6 +408,15 @@ def is_active(key, now=None):
     return (now or time.time()) - started < TTL_SECONDS
 
 
+def in_head(cwd, path):
+    """True when path exists in HEAD, so it is a committed file and not one the ticket adds."""
+    try:
+        git(cwd, "cat-file", "-e", f"HEAD:{path}")
+        return True
+    except subprocess.CalledProcessError:
+        return False
+
+
 def review_problem(key, cwd):
     """Why mark-verified must refuse, or None: needs a security review of exactly these files with no High/Critical finding."""
     try:
@@ -267,8 +424,10 @@ def review_problem(key, cwd):
     except (OSError, ValueError):
         return "no security review recorded. Run ios-orchestration-audit-changes (its security loop ends with record-review)."
     reviewed = rec.get("files") or {}
-    # a macro file added after the review is exempt; an edit to a file that was reviewed is not
-    now = {p: h for p, h in file_hashes(cwd).items() if p in reviewed or not MACRO_RE.search(p)}
+    # a macro file the ticket adds after the review is exempt; an edit or deletion of a committed macro, or of a file
+    # that was reviewed, is not
+    now = {p: h for p, h in file_hashes(cwd).items()
+           if p in reviewed or not MACRO_RE.search(p) or in_head(cwd, p)}
     if reviewed != now:
         return "files changed since the security review. Run ios-orchestration-audit-changes again."
     if rec.get("security_high") != 0:
@@ -316,7 +475,7 @@ def cli(action, key=None, extra=()):
         why = review_problem(key, str(Path.cwd()))
         if why:
             sys.exit(f"mark-verified {key}: {why}")
-        (st / "verified" / key).write_text(json.dumps(file_hashes(str(Path.cwd()))))
+        (st / "verified" / key).write_text(json.dumps(verified_record(str(Path.cwd()))))
     elif action == "clear":
         for sub in ("active", "verified", "reviewed"):
             (st / sub / key).unlink(missing_ok=True)
@@ -331,6 +490,31 @@ def hook(data):
     resolved = True
     if tool == "Bash":
         cwd, resolved = command_cwd(inp.get("command", ""), cwd)
+        if "<<" in inp.get("command", "") and GATED.search(inp.get("command", "")) and any_active():
+            # a heredoc body is a script or text the gate cannot tell apart by regex, so it is never read
+            deny("ios-orchestration: a ticket is armed and this gated command has a heredoc (<<). Write the commit "
+                 "message with `git commit -F <file>` or a plain `-m '...'` instead.")
+    cmd = inp.get("command", "") if tool == "Bash" else ""
+    if cmd and any_active():  # whichever folder it runs in, as the MCP merge and update calls are
+        if GH_MERGE.search(cmd):
+            deny("ios-orchestration: merging is never done by the agent.")
+        if GH_READY.search(cmd) and not ready_is_undo(cmd):
+            deny("ios-orchestration: marking a PR ready is never done by the agent (gh pr ready --undo is fine).")
+    if cmd and API_PR_CREATE.search(cmd):  # always, armed or not: the body may name an inject/* head
+        try:
+            unreadable_body = api_head_unreadable(cmd)
+        except ValueError:
+            unreadable_body = True
+        if unreadable_body:
+            deny("ios-orchestration: this gh api PR create reads its body (head branch included) from a file (--input or "
+                 "a @file field) or cannot be read, so the gate cannot tell whether the head is an inject/* branch. "
+                 "Use gh pr create --draft, or plain -f/-F fields.")
+    try:
+        named = pushed_refs(cmd) if PUSH_OR_PR.search(cmd) else set()  # the branches a push or PR names, not only the checked-out one
+    except ValueError:
+        if "inject/" in cmd and PUSH_OR_PR.search(cmd):  # unreadable: an inject/ branch is still never pushed
+            deny("ios-orchestration: this command names an inject/* branch and cannot be read. inject/* is never pushed or turned into a PR.")
+        raise
     mcp = MCP_TOOL.match(tool)
     action = mcp.group(1) if mcp else None
     try:
@@ -344,21 +528,22 @@ def hook(data):
     if not isinstance(head, str):
         raise TypeError("head must be a string")  # the outer handler denies while a ticket is armed
     head = head.split(":", 1)[-1]  # `owner:branch` form
-    if branch.startswith("inject/") or head.startswith("inject/"):
-        pushing = action == "create" or (
-            tool == "Bash" and PUSH_OR_PR.search(inp.get("command", "")))
+    injected = next((n for n in (branch, head, *sorted(named)) if n.startswith("inject/")), None)
+    if injected:
+        pushing = action == "create" or (tool == "Bash" and PUSH_OR_PR.search(cmd))
         if pushing:
-            deny(f"ios-orchestration: {head or branch} is a throwaway SDK integration branch. It is never pushed or turned into a PR.")
+            deny(f"ios-orchestration: {injected} is a throwaway SDK integration branch. It is never pushed or turned into a PR.")
 
     if not resolved and GATED.search(inp.get("command", "")) and any_active():
         deny("ios-orchestration: this command's cd or git -C target is not known until the shell runs it, and a ticket "
-             "is armed (or it names two folders). Use one literal folder path, or run it from the ticket's checkout.")
+             "is armed (or it names two folders, or a subshell). Use one literal folder path, or run it from the ticket's checkout.")
     if action in ("merge", "update") and any_active():  # these calls name no ticket, so any armed ticket gates them
         if action == "merge":
             deny("ios-orchestration: merging is never done by the agent.")
         if "draft" in inp and inp["draft"] is not True:
             deny("ios-orchestration: marking a PR ready is never done by the agent.")
-    keys = {k for k in (ticket_key(head) if action == "create" else None, ticket_key(branch)) if k}
+    keys = {k for k in (ticket_key(head) if action == "create" else None, ticket_key(branch),
+                        *(ticket_key(n) for n in named)) if k}
     armed = sorted(k for k in keys if is_active(k))
     if not armed:
         return
@@ -388,7 +573,7 @@ def hook(data):
     cmd = inp.get("command", "")
     if GH_MERGE.search(cmd):
         deny(f"ios-orchestration {key}: merging is never done by the agent.")
-    if GH_READY.search(cmd) and "--undo" not in cmd:
+    if GH_READY.search(cmd) and not ready_is_undo(cmd):
         deny(f"ios-orchestration {key}: marking a PR ready is never done by the agent (gh pr ready --undo is fine).")
     if GH_GRAPHQL_CREATE.search(cmd):
         deny(f"ios-orchestration {key}: open the PR with gh pr create --draft, not the GraphQL createPullRequest mutation.")

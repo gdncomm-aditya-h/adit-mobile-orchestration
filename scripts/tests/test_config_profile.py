@@ -1,4 +1,5 @@
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -76,6 +77,14 @@ class ProfileTest(unittest.TestCase):
         write(self.root, "BlibliMobile-iOS/placeholder")
         p = repo_profile.detect(self.root, "BlibliIOSApp")
         self.assertEqual((p["kind"], p["appDir"], p["workspace"]), ("app", "BlibliMobile-iOS", "BlibliMobile-iOS.xcworkspace"))
+
+    def test_repo_name_comes_from_origin_not_the_folder(self):
+        slot = self.root / "slot-a"  # a worktree slot is not named after the repo
+        write(slot, "BlibliMobile-iOS/placeholder")
+        subprocess.run(["git", "init", "-q"], cwd=slot, check=True)
+        subprocess.run(["git", "remote", "add", "origin", "git@github.com:gdncomm/BlibliIOSApp.git"], cwd=slot, check=True)
+        p = repo_profile.detect(slot)
+        self.assertEqual((p["name"], p["unitTarget"]), ("BlibliIOSApp", "BliBliMobile-SwiftTesting"))
 
     def test_generic_app_detected_from_project_file(self):
         write(self.root, "Chat.xcodeproj/project.pbxproj", APP_PBX)

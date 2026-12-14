@@ -27,7 +27,8 @@ Also read the other lines of `SwiftPackageList.txt` and list SDKs whose version 
 Print, for the mechanism found, the commands below with the engineer's real paths filled in, then stop. Mention that the throwaway branch must never be pushed.
 
 ## 3. `build` mode (mechanism A or B only; C: print steps)
-1. Get an app slot on latest `develop` with a throwaway branch:
+0. Find a BlibliIOSApp checkout (a folder whose `origin` is `gdncomm/BlibliIOSApp`, for example a sibling of the SDK checkout) or ask the engineer for its path; none: fall back to `steps`. Run every `ticket_slots.py` command in this skill with that checkout as the current directory, never from the SDK's worktree: `ticket_slots.py` takes the git root from the current directory, and `--repo` only names the repo (it fails when it does not match that checkout's `origin`).
+1. Get an app slot on latest `develop` with a throwaway branch (run from the BlibliIOSApp checkout):
    `python3 <scripts>/ticket_slots.py --repo gdncomm/BlibliIOSApp acquire <KEY> --type inject --base develop --prefix inject --branch inject/<SDK>-<KEY>`
    (Use the SDK's ticket key. State is kept per repo, so this does not collide with the SDK ticket.) Exit 3: every app slot is busy, report it and fall back to `steps`. Exit 4: report the reason and stop.
 2. Work in the returned `worktree`, inside `BlibliMobile-iOS/`. Do not run `SwiftPackages.sh download` or `reset` while the SDK is injected.
@@ -39,6 +40,6 @@ Print, for the mechanism found, the commands below with the engineer's real path
 6. Restore, always, even after a failure:
    - **A**: `rm -rf SwiftPackages/<name>` then `mv SwiftPackages/<name>.orig SwiftPackages/<name>`. Check that `SwiftPackages/<name>/.git` exists again. If the original is missing, tell the engineer: the next ticket in this slot would silently reuse the injected copy, so do not release the slot until it is fixed.
    - **B**: `git checkout -- BlibliMobile-iOS.xcworkspace/contents.xcworkspacedata`, and check `git status --porcelain` is empty.
-7. Release the slot: `python3 <scripts>/ticket_slots.py --repo gdncomm/BlibliIOSApp release <KEY>`. The gate hook denies any push or PR from `inject/*`.
+7. Release the slot (from the BlibliIOSApp checkout): `python3 <scripts>/ticket_slots.py --repo gdncomm/BlibliIOSApp release <KEY>`. The gate hook denies any push or PR from `inject/*`.
 
 Final line for the caller: `app integration: built` or `app integration: failed (N errors)` or `app integration: not run (<reason>)`.

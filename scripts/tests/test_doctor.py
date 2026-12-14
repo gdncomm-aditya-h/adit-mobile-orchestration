@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from gitfixture import SCRIPTS, env, make_repo
+from gitfixture import SCRIPTS, env, git, make_repo
 
 sys.path.insert(0, str(SCRIPTS))
 import doctor  # noqa: E402
@@ -46,6 +46,7 @@ class DoctorTest(unittest.TestCase):
 
     def test_pool_dir_prints_repo_pool(self):
         repo = make_repo(self.tmp.name, "lib2", files={"Package.swift": 'Package(name: "L")'})
+        git(repo, "remote", "set-url", "origin", "git@github.com:gdncomm/lib2.git", e=env(self.home))
         r = subprocess.run([sys.executable, str(SCRIPTS / "ticket_slots.py"), "--repo", "gdncomm/lib2", "pool-dir"],
                            cwd=repo, capture_output=True, text=True, env=env(self.home))
         self.assertEqual(r.returncode, 0, r.stderr)

@@ -141,6 +141,14 @@ class CliTest(unittest.TestCase):
         self.assertIn("33.3% (1/3)", r.stdout)
         self.assertIn("uncovered: 5-6", r.stdout)
 
+    def test_diff_prefix_config_does_not_hide_a_modified_tracked_file(self):
+        self.change()
+        for key in ("diff.noprefix", "diff.mnemonicPrefix"):
+            git(self.repo, "config", key, "true", e=self.env)
+            _, changed = cc.changed_lines(str(self.repo), "develop")
+            self.assertEqual(changed, {"App/Cart.swift": {4, 5, 6}}, key)
+            git(self.repo, "config", "--unset", key, e=self.env)
+
     def test_at_minimum_passes(self):
         self.change()
         self.xccov.write_text("  4: 1\n  5: 2\n  6: 3\n")
@@ -161,11 +169,20 @@ class CliTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("n/a", r.stdout)
 
-    def test_unparseable_xccov_output_is_a_no_data_warning_not_a_failure(self):
-        self.change()
+    def test_only_skipped_files_stay_not_applicable_and_pass(self):
+        (self.repo / "CartTests").mkdir()
+        (self.repo / "CartTests/CartTests.swift").write_text("a\nb\n")  # a test file: skipped, not counted
         self.xccov.write_text("something unexpected\n")
         r = self.cli()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("n/a", r.stdout)
+
+    def test_nothing_measured_is_not_a_pass(self):
+        self.change()
+        self.xccov.write_text("something unexpected\n")
+        r = self.cli()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("NOT MEASURED", r.stdout)
         self.assertIn("WARNING no coverage data, not counted: App/Cart.swift", r.stdout)
 
     def test_89_96_percent_does_not_round_up_to_a_pass(self):
