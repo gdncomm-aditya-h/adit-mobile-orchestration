@@ -1,0 +1,19 @@
+docs/superpowers/specs/2026-12-14-jenkins-spike-results.md
+  s_ff67c7b2b664c1::t_2b616cacbc1233 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "eb5d020b036e9e101cd65a0082b6197745ad9d51",
+  "prompts": {},
+  "sessions": {
+    "s_ff67c7b2b664c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e9f29f4-a1e8-42ba-841e-9a3f7e31e3ca",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
