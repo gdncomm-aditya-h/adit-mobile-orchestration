@@ -117,7 +117,7 @@ Edits, all in the skill text:
 
 ## Task 7: mirror into this repo
 
-Files: `skills/`, `scripts/`, `tools/build_diagram.py` in `/Users/aditya.h/Documents/work/repos/adit-mobile-orchestration`.
+Files: `skills/`, `scripts/`, `tools/build_diagram.py` in `/Users/aditya.h/Documents/work/repos/mirror-ios-orchestration`.
 
 - [ ] Step 1: run `SRC_DIR=$WT tools/sync_from_pr.sh`, then `tools/sync_from_pr.sh --check` with the same `SRC_DIR`. Expected: no difference.
 - [ ] Step 2: add `ios-orchestration-clean` to `tools/build_diagram.py`, then run `python3 tools/build_diagram.py` and `python3 tools/build_flow_diagram.py`.
