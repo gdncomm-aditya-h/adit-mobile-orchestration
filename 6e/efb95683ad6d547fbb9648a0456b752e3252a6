@@ -1,0 +1,25 @@
+docs/ticket-flow.md
+  s_e00c68eb84f795::t_e50655f970ef56 57
+CHANGELOG.md
+  s_e00c68eb84f795::t_e50655f970ef56 5
+scripts/tests/test_skill_text.py
+  s_e00c68eb84f795::t_35249a47b9e3f5 30-38
+skills/ticket-to-pr/SKILL.md
+  s_e00c68eb84f795::t_8c7315760e4832 11,26-29,57,59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "6eefb95683ad6d547fbb9648a0456b752e3252a6",
+  "prompts": {},
+  "sessions": {
+    "s_e00c68eb84f795": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a30dd0b5-2892-450d-a498-1d21407ab5ba",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
