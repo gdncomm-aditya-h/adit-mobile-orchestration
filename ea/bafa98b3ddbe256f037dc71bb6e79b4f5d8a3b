@@ -1,0 +1,19 @@
+docs/superpowers/plans/2026-12-14-review-request-changes-and-clean-skill.md
+  s_9654835bc4f376::t_90036056bba1bc 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "eabafa98b3ddbe256f037dc71bb6e79b4f5d8a3b",
+  "prompts": {},
+  "sessions": {
+    "s_9654835bc4f376": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "77001c53-19cf-48ea-ba31-771610ca987e",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
