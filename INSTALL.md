@@ -14,15 +14,15 @@ This repo is a mirror of the ticket-to-PR skills of the `mobileapps-ios` plugin 
 1. Clone the repo anywhere that is not a temp folder, because updates are a `git pull` away:
 
    ```bash
-   git clone git@github.com:gdncomm-aditya-h/adit-mobile-orchestration.git ~/.local/share/adit-mobile-orchestration
+   git clone git@github.com:gdncomm-aditya-h/mirror-ios-orchestration.git ~/.local/share/mirror-ios-orchestration
    ```
 
-   If SSH fails, try `gh repo clone gdncomm-aditya-h/adit-mobile-orchestration`. If both fail, the user lacks access: tell them to ask the repo owner to add them, then stop.
+   If SSH fails, try `gh repo clone gdncomm-aditya-h/mirror-ios-orchestration`. If both fail, the user lacks access: tell them to ask the repo owner to add them, then stop.
 
 2. Tell the user to start Claude Code with the repo as a plugin directory:
 
    ```bash
-   claude --plugin-dir ~/.local/share/adit-mobile-orchestration
+   claude --plugin-dir ~/.local/share/mirror-ios-orchestration
    ```
 
 3. In that session, run `/setup`. It checks the plugins the flow needs, asks per plugin and installs the ones the user approves. Never install a plugin on your own.

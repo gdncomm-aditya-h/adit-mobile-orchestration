@@ -34,5 +34,5 @@ SHIP = (SCRIPTS.parent / "skills" / "ticket-to-pr" / "SKILL.md").read_text()
 
 class ShipSkillTextTest(unittest.TestCase):
     def test_model_and_effort_card_defaults_to_keep_current_and_reaches_the_sub_agent(self):
-        for text in ("four questions", "Keep current (Recommended)", "set_session_model", "`model` and `effort` arguments"):
+        for text in ("four questions", "Keep current (Recommended)", "set_session_model", "`model` and `effort` arguments", "headless or delegated run"):
             self.assertIn(text, SHIP)

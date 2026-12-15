@@ -1,4 +1,4 @@
-# adit-mobile-orchestration
+# mirror-ios-orchestration
 
 ![Status](https://img.shields.io/badge/status-0.2.0-blue)
 ![Audience](https://img.shields.io/badge/audience-Blibli%20iOS%20team-informational)

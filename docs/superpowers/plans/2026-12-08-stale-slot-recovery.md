@@ -125,7 +125,7 @@ Files: `~/.claude/ios-orchestration-dev/{skills,scripts,hooks}` and `SNAPSHOT.tx
 
 ## Task 6: mirror into this repo's main, update diagram and docs
 
-Files, in `adit-mobile-orchestration`:
+Files, in `mirror-ios-orchestration`:
 - Sync-only (never hand-edited): `scripts/`, `skills/ios-orchestration-*`, `hooks/hooks.json`.
 - Modify: `README.md` (slot section and mermaid, the "never runs git clean" bullet, the release description), `docs/ticket-flow.md` (slots paragraph, release and wrap-up paragraphs, the blockers list), `docs/troubleshooting.md` (rows for exit 3 and 4), `docs/DESIGN.md` (slot lifecycle line), `tools/build_flow_diagram.py` (release and wrap-up node text), `CHANGELOG.md`, `VERSION`, `.claude-plugin/plugin.json`.
 - Add: `docs/slot-cleanup-flow.html`, the two docs from the design step.
