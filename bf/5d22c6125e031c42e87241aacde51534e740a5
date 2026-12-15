@@ -1,0 +1,105 @@
+scripts/doctor.py
+  s_e00c68eb84f795::t_b7af5125b6d394 12,14,111,135,138,145,193
+scripts/tests/test_clean.py
+  s_e00c68eb84f795::t_b7af5125b6d394 112
+skills/flow-doctor/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-20
+skills/plan-from-ticket/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-152
+skills/ticket-status/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-18
+docs/DESIGN.md
+  s_e00c68eb84f795::t_8144ad6a9d62ca 28
+  s_e00c68eb84f795::t_7bc10eac7fb142 9,29
+skills/audit-changes/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-42
+docs/review-integration-plan.md
+  s_e00c68eb84f795::t_8144ad6a9d62ca 8,26,34,36,40
+AGENTS.md
+  s_e00c68eb84f795::t_7bc10eac7fb142 8
+tools/build_diagram.py
+  s_e00c68eb84f795::t_42c8535d5c6e95 108,113-114,122
+  s_e00c68eb84f795::t_7bc10eac7fb142 12,123
+  s_e00c68eb84f795::t_548bcb054a7455 107
+skills/setup/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-25
+scripts/ticket_gate.py
+  s_e00c68eb84f795::t_b7af5125b6d394 449,456,591,619,622-623
+docs/ticket-flow.md
+  s_e00c68eb84f795::t_8144ad6a9d62ca 3,18,99
+tools/sync_from_pr.sh
+  s_e00c68eb84f795::t_b7af5125b6d394 2,13,15,33
+skills/pr-watch/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-46
+skills/review-open-prs/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-215
+skills/enrich-plan/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-68
+skills/publish-doc/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-28
+skills/testforge-verify/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-75
+skills/sdk-inject-test/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-45
+skills/reply-pr-comments/pr-threads.sh
+  s_e00c68eb84f795::t_b7af5125b6d394 1-60
+NOTICE.md
+  s_e00c68eb84f795::t_7bc10eac7fb142 9
+  s_e00c68eb84f795::t_8144ad6a9d62ca 5
+assets/dependency-graph.svg
+  s_e00c68eb84f795::t_42c8535d5c6e95 3,34-35,39-40,49,65,76,88,101,115,129,143,155,167,179,191,204,216,228,239,251,263
+  s_e00c68eb84f795::t_6b2efb9c918baa 2
+skills/rank-my-tickets/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-35
+CONTRIBUTING.md
+  s_e00c68eb84f795::t_7bc10eac7fb142 7
+assets/ticket-to-pr-workflow.svg
+  s_e00c68eb84f795::t_42c8535d5c6e95 1,36,38-54,57-75,78-79,81-82,91-92,95,101-376
+scripts/clean.py
+  s_e00c68eb84f795::t_b7af5125b6d394 72
+docs/troubleshooting.md
+  s_e00c68eb84f795::t_8144ad6a9d62ca 4,9-10,15-16,19
+tools/build_flow_diagram.py
+  s_e00c68eb84f795::t_7bc10eac7fb142 63
+  s_e00c68eb84f795::t_42c8535d5c6e95 167
+skills/verify-ticket/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-90
+README.md
+  s_e00c68eb84f795::t_8144ad6a9d62ca 24,54-62,71,144,155,159,171,201
+  s_e00c68eb84f795::t_7bc10eac7fb142 10,14,185
+scripts/tests/test_doctor.py
+  s_e00c68eb84f795::t_b7af5125b6d394 181
+skills/clean/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-16
+skills/ticket-to-pr/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-95
+skills/wrap-up/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-30
+skills/reply-pr-comments/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-76
+INSTALL.md
+  s_e00c68eb84f795::t_7bc10eac7fb142 5,35
+  s_e00c68eb84f795::t_8144ad6a9d62ca 28,30
+skills/flow-config/SKILL.md
+  s_e00c68eb84f795::t_b7af5125b6d394 1-25
+scripts/tests/test_skill_text.py
+  s_e00c68eb84f795::t_b7af5125b6d394 5
+CHANGELOG.md
+  s_e00c68eb84f795::t_deaf957c744b1c 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "bf5d22c6125e031c42e87241aacde51534e740a5",
+  "prompts": {},
+  "sessions": {
+    "s_e00c68eb84f795": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a30dd0b5-2892-450d-a498-1d21407ab5ba",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
