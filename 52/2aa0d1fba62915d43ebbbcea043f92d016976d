@@ -1,0 +1,39 @@
+scripts/ticket_gate.py
+  s_b90250a50069c0::t_e71ffdd980f2da 411-434,515,518,520,562
+scripts/tests/test_gate.py
+  s_b90250a50069c0::t_e71ffdd980f2da 305,472,477-484
+scripts/clean.py
+  s_b90250a50069c0::t_e71ffdd980f2da 9-10,100-110,152
+scripts/tests/test_pr_watch.py
+  s_b90250a50069c0::t_e71ffdd980f2da 21,44,46,164-176
+  s_b90250a50069c0::t_a14f36eda16ca3 177
+scripts/tests/test_slots.py
+  s_b90250a50069c0::t_e71ffdd980f2da 437-453,486-495
+  s_b90250a50069c0::t_2e2f8ba414a8d2 496
+scripts/tests/test_skill_text.py
+  s_b90250a50069c0::t_e71ffdd980f2da 11-14
+scripts/pr_watch.sh
+  s_b90250a50069c0::t_e71ffdd980f2da 9-10,33,49,65,68-69
+scripts/tests/test_clean.py
+  s_b90250a50069c0::t_e71ffdd980f2da 61-71
+scripts/ticket_slots.py
+  s_b90250a50069c0::t_e71ffdd980f2da 91-94,194-200,378-380
+skills/ios-orchestration-review-open-prs/SKILL.md
+  s_b90250a50069c0::t_e71ffdd980f2da 3-4,30,35,50,66,86-89,103,152,210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "522aa0d1fba62915d43ebbbcea043f92d016976d",
+  "prompts": {},
+  "sessions": {
+    "s_b90250a50069c0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb1de3c8-3396-4257-8725-9d6789bad12a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
