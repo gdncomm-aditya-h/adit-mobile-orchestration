@@ -408,6 +408,30 @@ def is_active(key, now=None):
     return (now or time.time()) - started < TTL_SECONDS
 
 
+def folder_armed(path):
+    """True when the checkout at path is on an armed ticket's branch; not a checkout is not armed."""
+    try:
+        key = ticket_key(branch_name(path))
+    except (subprocess.CalledProcessError, OSError):
+        return False
+    return bool(key) and is_active(key)
+
+
+def could_run_in_armed(cmd, cwd):
+    """True when a command whose folder the gate cannot read might run in an armed ticket's checkout: the session
+    folder, a sibling worktree of its repo, or a folder the command text names."""
+    dirs = {cwd}
+    try:
+        dirs |= {l[9:] for l in git(cwd, "worktree", "list", "--porcelain").decode().splitlines() if l.startswith("worktree ")}
+    except (subprocess.CalledProcessError, OSError):
+        pass
+    for m in re.findall(r"[~/][^\s\"'<>;&|()$`]+", cmd):
+        p = Path(m).expanduser()
+        if p.is_dir():
+            dirs.add(str(p))
+    return any(folder_armed(d) for d in dirs)
+
+
 def in_head(cwd, path):
     """True when path exists in HEAD, so it is a committed file and not one the ticket adds."""
     try:
@@ -488,11 +512,12 @@ def hook(data):
     if tool == "Bash" and not re.search(r"\b(git|gh)\b", inp.get("command", "")):
         return  # most Bash calls: skip the git lookup entirely
     resolved = True
+    session_cwd = cwd
     if tool == "Bash":
         cwd, resolved = command_cwd(inp.get("command", ""), cwd)
-        if "<<" in inp.get("command", "") and GATED.search(inp.get("command", "")) and any_active():
+        if "<<" in inp.get("command", "") and GATED.search(inp.get("command", "")) and could_run_in_armed(inp.get("command", ""), session_cwd):
             # a heredoc body is a script or text the gate cannot tell apart by regex, so it is never read
-            deny("ios-orchestration: a ticket is armed and this gated command has a heredoc (<<). Write the commit "
+            deny("ios-orchestration: a ticket is armed here and this gated command has a heredoc (<<). Write the commit "
                  "message with `git commit -F <file>` or a plain `-m '...'` instead.")
     cmd = inp.get("command", "") if tool == "Bash" else ""
     if cmd and any_active():  # whichever folder it runs in, as the MCP merge and update calls are
@@ -534,7 +559,7 @@ def hook(data):
         if pushing:
             deny(f"ios-orchestration: {injected} is a throwaway SDK integration branch. It is never pushed or turned into a PR.")
 
-    if not resolved and GATED.search(inp.get("command", "")) and any_active():
+    if not resolved and GATED.search(inp.get("command", "")) and could_run_in_armed(inp.get("command", ""), session_cwd):
         deny("ios-orchestration: this command's cd or git -C target is not known until the shell runs it, and a ticket "
              "is armed (or it names two folders, or a subshell). Use one literal folder path, or run it from the ticket's checkout.")
     if action in ("merge", "update") and any_active():  # these calls name no ticket, so any armed ticket gates them

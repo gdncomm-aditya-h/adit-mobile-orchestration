@@ -6,7 +6,8 @@
 
 logs      build logs above --log-max-mb (default 50) are cut to their last 5000 lines
 evidence  ticket folders in <flow home>/evidence older than --older-than days (default 14), unless the ticket has an
-          open or draft PR, a claimed slot, an armed gate or a worktree. A failed `gh` call keeps every folder.
+          open or draft PR (asked in the default repo, the reviewed repos and the repo each folder's `.repo` names),
+          a claimed slot, an armed gate or a worktree. A failed `gh` call keeps every folder.
 slots     DerivedData and SwiftPackages of the chosen free slots (never selected by default)
 Default categories: logs,evidence. Exit 0 on success, 2 on bad input.
 """
@@ -96,6 +97,17 @@ def flow_repos():
     return sorted({flowconfig.load()["defaultRepo"], *(p.stem.replace("__", "/", 1) for p in reviewed)})
 
 
+def evidence_repos(evidence):
+    """Repos named by the `.repo` file that `ticket_slots.py acquire` leaves in each ticket's evidence folder."""
+    out = set()
+    for f in evidence.glob("*/.repo"):
+        try:
+            out.add(f.read_text().strip())
+        except OSError:
+            pass
+    return out - {""}
+
+
 def protected_keys(pool, st):
     """Keys with a claimed slot, an armed gate or a worktree in the pool of this checkout."""
     import ticket_gate
@@ -137,7 +149,7 @@ def main(argv=None):
     repo = args.repo or (ticket_slots.repo_slug(Path(root)) if root else flowconfig.load()["defaultRepo"])
     pool, st = (ticket_slots.pool_dirs(repo, Path(root))[1:] if root else (Path("/nonexistent"),) * 2)
     protected = protected_keys(pool, st)
-    open_keys = open_pr_keys(flow_repos())
+    open_keys = open_pr_keys(sorted({*flow_repos(), *evidence_repos(evidence)}))  # also the repos tickets were done in
     rows, freed = [], 0
 
     deleted = []

@@ -18,7 +18,7 @@ case "$1 $2" in
     if [ "$n" -gt 0 ] && [ -f "$d/view2.json" ]; then cat "$d/view2.json"; else cat "$d/view.json"; fi ;;
   "api graphql") cat "$d/threads.json" ;;
   "repo view") echo o/r ;;
-  "api user") echo me ;;
+  "api user") [ -f "$d/nouser" ] && exit 1; echo me ;;
 esac
 """
 
@@ -41,9 +41,9 @@ def review(author, state, at):
 SINCE = ("--since", "2026-01-01T00:00:00Z")
 
 
-def threads(*resolved, last="reviewer"):
+def threads(*resolved, last="reviewer", at="2026-06-01T00:00:00Z"):
     return {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
-        {"isResolved": r, "isOutdated": False, "comments": {"nodes": [{"author": {"login": last}}]}}
+        {"isResolved": r, "isOutdated": False, "comments": {"nodes": [{"createdAt": at, "author": {"login": last}}]}}
         for r in resolved]}}}}}
 
 
@@ -160,6 +160,20 @@ class PrWatchTest(unittest.TestCase):
         # reply-pr-comments leaves pushback threads open; the restarted watcher must not fire on them again.
         self.assertEqual(self.event(view(), threads(False, last="me")), "timeout")
         self.assertEqual(self.event(view(), threads(False, last="reviewer")), "comments")
+
+    def test_an_old_unresolved_thread_does_not_fire_after_a_later_since(self):
+        # a restart with --since after a thread the agent skipped must not wake the agent every poll
+        self.set(view(), threads(False, at="2025-06-01T00:00:00Z"))
+        self.assertEqual(self.run_watch("12", "--repo", "o/r", *SINCE)[1]["event"], "timeout")
+        self.set(view(), threads(False, at="2026-06-01T00:00:00Z"))
+        self.assertEqual(self.run_watch("12", "--repo", "o/r", *SINCE)[1]["event"], "comments")
+
+    def test_an_unknown_login_is_an_error_not_a_wake_up_on_your_own_threads(self):
+        (self.dir / "nouser").write_text("")
+        self.set(view(), threads(False, last="me"))
+        code, out = self.run_watch("12", "--repo", "o/r")
+        self.assertEqual((code, out["event"]), (1, "error"))
+        self.assertIn("gh api user", out["detail"])
 
     def test_ready_fires_only_after_it_was_draft(self):
         # A single poll sees one state, so a PR that is already ready was never a draft: no `ready` event.

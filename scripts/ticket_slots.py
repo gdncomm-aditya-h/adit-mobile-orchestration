@@ -88,8 +88,10 @@ def repo_for(args, root):
     """The repo to act on. `--repo` only names it: the folders and git state come from the current checkout, so a
     `--repo` that is not this checkout's origin would mix one repo's name with another's worktrees. That is a failure."""
     slug = repo_slug(root)
-    if args.repo and "/" in slug and args.repo.lower() != slug.lower():
-        raise Fail(f"--repo {args.repo} does not match this checkout's origin ({slug}). Run it from a checkout of {args.repo}.")
+    if args.repo and "/" in slug:
+        if args.repo.lower() != slug.lower():
+            raise Fail(f"--repo {args.repo} does not match this checkout's origin ({slug}). Run it from a checkout of {args.repo}.")
+        return slug  # canonical case: pool folders, slot counts, simulator names and profiles all compare it exactly
     return args.repo or slug
 
 
@@ -189,6 +191,13 @@ def dirty_action(wt, pool, slot, key, action):
             raise Fail(f"{label}: detached HEAD, there is no branch to commit to")
         if action == "push" and branch.startswith("inject/"):  # checked before anything is committed
             raise Fail(f"{label}: inject/* is a throwaway SDK integration branch and is never pushed. Use commit, stash or discard.")
+        import ticket_gate
+        ticket = key or ticket_from_branch(branch)
+        marker = ticket_gate.state_dir() / "verified" / (ticket or "")
+        if ticket and ticket_gate.is_active(ticket) and not (marker.is_file() and ticket_gate.matches_verified(marker, wt)):
+            # the commit and push run here, out of the gate's sight, so the gate's own rule is applied by hand
+            raise Fail(f"{label}: the gate of {ticket} is armed and this work is not verified. Use stash or discard, "
+                       "or verify it first.")
         run("git", "add", "-A", cwd=wt)
         run("git", "commit", "-m", f"wip: {key or branch} leftover from slot-{slot}", cwd=wt)
         if action == "push":
@@ -366,6 +375,9 @@ def acquire(args):
     profile = repo_profile.detect(root, repo.split("/")[-1])
     profile["kind"] = kind
     main, pool, st = pool_dirs(repo, root)
+    ev = flowconfig.home() / "evidence" / args.key  # clean.py asks this repo for open PRs before it deletes the folder
+    ev.mkdir(parents=True, exist_ok=True)
+    (ev / ".repo").write_text(repo)
     if kind == "package":
         return acquire_package(main, pool, st, args)
     letters = slot_letters(flowconfig.slots_for(cfg, repo, kind))

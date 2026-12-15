@@ -6,7 +6,8 @@
 # Prints ONE JSON line and exits when the first of these happens (checked in this order):
 #   merged | closed | dirty (merge conflicts) | ci_fail | comments | approved | ready (draft -> ready) | timeout | error
 #   comments = unresolved review threads whose last comment is not yours, plus PR comments and "changes requested"
-#   reviews by others after --since (default: the time the script starts, e.g. 2026-12-10T08:00:00Z)
+#   reviews by others after --since (default: the time the script starts, e.g. 2026-12-10T08:00:00Z);
+#   with an explicit --since, a thread counts only when its last comment is newer than --since too
 #   --from ready: while the PR is a draft only merged, closed and timeout can fire; `ready` then fires when it leaves draft.
 #   {"event":"ci_fail","pr":3512,"repo":"o/r","detail":"build, lint"}
 # Exit 0 for every event except `error` (1). Needs gh (logged in) and jq. Read-only: it never writes to the PR.
@@ -29,6 +30,7 @@ command -v gh >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || { echo '{"even
 case "$INTERVAL$TIMEOUT" in *[!0-9]*|"") echo '{"event":"error","detail":"--interval and --timeout are seconds"}'; exit 1 ;; esac
 
 case "$FROM" in draft|ready) ;; *) echo '{"event":"error","detail":"--from must be draft or ready"}'; exit 1 ;; esac
+SINCE_GIVEN="$SINCE"
 [ -n "$SINCE" ] || SINCE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 [[ "$SINCE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] || { echo '{"event":"error","detail":"--since must look like 2026-12-10T08:00:00Z"}'; exit 1; }
 
@@ -44,6 +46,7 @@ emit() { jq -nc --arg e "$1" --argjson pr "$PR" --arg repo "$REPO" --arg d "${2:
 
 # A thread you answered (the last comment is yours) waits on the reviewer, so it must not wake the agent again.
 ME="$(gh api user -q .login 2>/dev/null)"
+[ -n "$ME" ] || { emit error "gh api user failed, so your own review threads cannot be told apart"; exit 1; }
 start=$(date +%s) errors=0 was_draft="" first_decision=""
 while :; do
   if v=$(gh pr view "$PR" "${REPO_ARGS[@]}" --json state,isDraft,mergeable,mergeStateStatus,statusCheckRollup,comments,reviews,reviewDecision 2>/dev/null); then
@@ -59,10 +62,11 @@ while :; do
       fi
       failed=$(jq -r '[.statusCheckRollup[]? | select((.conclusion // .state // "") | test("^(FAILURE|TIMED_OUT|CANCELLED|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)$")) | (.name // .context)] | unique | join(", ")' <<<"$v")
       [ -n "$failed" ] && { emit ci_fail "$failed"; exit 0; }
-      q='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){reviewThreads(first:100){nodes{isResolved isOutdated comments(last:1){nodes{author{login}}}}}}}}'
+      q='query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){reviewThreads(first:100){nodes{isResolved isOutdated comments(last:1){nodes{createdAt author{login}}}}}}}}'
       parts=""
       if t=$(gh api graphql -f query="$q" -F o="$OWNER" -F n="$NAME" -F p="$PR" 2>/dev/null); then
-        open=$(jq --arg me "$ME" '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not) | select((.comments.nodes[0].author.login // "") != $me)] | length' <<<"$t")
+        # with an explicit --since, a thread the agent skipped earlier (last comment older than --since) is not news
+        open=$(jq --arg me "$ME" --arg s "$SINCE_GIVEN" '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not) | select((.comments.nodes[0].author.login // "") != $me) | select($s == "" or (.comments.nodes[0].createdAt // "") > $s)] | length' <<<"$t")
         [ "${open:-0}" -gt 0 ] && parts="$open unresolved review thread(s) waiting on you"
       fi
       newc=$(jq --arg me "$ME" --arg s "$SINCE" '[.comments[]? | select((.author.login // "") != $me and .createdAt > $s)] | length' <<<"$v")

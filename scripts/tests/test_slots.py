@@ -434,6 +434,23 @@ class PoolTest(unittest.TestCase):
         self.assertEqual(self.wgit(wt, "status", "--porcelain"), "?? new.txt")  # nothing was committed
         self.assertEqual(self.wgit(wt, "ls-remote", "--heads", "origin", "inject/*"), "")
 
+    def test_dirty_commit_or_push_of_armed_unverified_work_is_refused(self):
+        repo, wt = self.dirty_slot()
+        gate = lambda *a: subprocess.run([sys.executable, str(SCRIPTS / "ticket_gate.py"), *a], cwd=wt,
+                                         capture_output=True, text=True, env=env(self.home))
+        self.assertEqual(gate("mark-active", "IOS-1").returncode, 0)
+        before = self.wgit(wt, "rev-parse", "HEAD")
+        for action in ("commit", "push"):
+            r = self.release(repo, "IOS-1", action, check=False)
+            self.assertEqual(r.returncode, 4)
+            self.assertIn("not verified", r.stderr)
+            self.assertEqual(self.wgit(wt, "rev-parse", "HEAD"), before)  # nothing was committed
+        self.assertEqual(self.wgit(wt, "ls-remote", "--heads", "origin", "*IOS-1*"), "")
+        self.assertEqual(gate("record-review", "IOS-1", "0").returncode, 0)
+        self.assertEqual(gate("mark-verified", "IOS-1").returncode, 0)
+        self.release(repo, "IOS-1", "commit")  # verified: the same work may go in
+        self.assertTrue(self.wgit(wt, "log", "-1", "--format=%s", "jane/improvement/IOS-1").startswith("wip: IOS-1"))
+
     def test_acquire_works_without_info_exclude(self):
         repo = self.app_repo()
         (repo / ".git/info/exclude").unlink()
@@ -465,6 +482,17 @@ class PoolTest(unittest.TestCase):
             bad = self.run_slots(repo, "--repo", "gdncomm/BlibliIOSApp", *cmd, check=False)
             self.assertEqual(bad.returncode, 4, cmd)
             self.assertIn("does not match this checkout's origin (gdncomm/SellerApp)", bad.stderr)
+
+    def test_acquire_records_the_repo_in_the_evidence_folder(self):
+        repo = self.app_repo("SellerApp")
+        self.acquire_slot(repo, "IOS-5")
+        self.assertEqual((self.home / "evidence" / "IOS-5" / ".repo").read_text(), ticket_slots.repo_slug(repo))
+
+    def test_repo_is_returned_in_the_origins_case(self):
+        repo = self.app_repo("SellerApp")
+        out = self.run_slots(repo, "--repo", "gdncomm/sellerapp", "pool-dir", check=False)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(Path(out.stdout.strip()).name, "SellerApp")  # not the typed `sellerapp`
 
     def test_repo_slug(self):
         repo = make_repo(self.work, "r")

@@ -58,6 +58,17 @@ class CleanTest(unittest.TestCase):
         self.assertTrue(keep.exists())
         self.assertFalse(gone.exists())
 
+    def test_the_repo_a_ticket_was_done_in_is_asked_for_open_prs(self):
+        d = self.folder("IOS-9", 30)
+        (d / ".repo").write_text("gdncomm/blue-core-ios")
+        os.utime(d / ".repo", (time.time() - 30 * DAY,) * 2)
+        with mock.patch.object(clean, "open_pr_keys", return_value={"IOS-9"}) as asked, \
+                mock.patch.object(clean, "flow_repos", return_value=["gdncomm/BlibliIOSApp"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            clean.main(["--apply"])
+        self.assertEqual(asked.call_args.args[0], ["gdncomm/BlibliIOSApp", "gdncomm/blue-core-ios"])
+        self.assertTrue(d.exists())  # its draft PR is in the non-default repo
+
     def test_failed_gh_keeps_everything_and_says_why(self):
         d = self.folder("IOS-2", 30)
         out = self.run_main("--apply", open_keys=None)

@@ -302,6 +302,7 @@ class GateTest(unittest.TestCase):
     def test_unexpanded_target_cannot_hide_an_armed_checkout_from_another_branch(self):
         self.cli("mark-active", "IOS-1")
         git(self.repo, "checkout", "-q", "-b", "adit/improvement/IOS-2", e=env(self.home))
+        git(self.repo, "worktree", "add", "-q", str(Path(self.tmp.name) / "slot-a"), "adit/improvement/IOS-1", e=env(self.home))  # the armed ticket's slot
         for cmd in ('cd "$WT" && git push', "git -C `pwd`/x commit -m x", "cd ~bob/w && git push"):
             self.assertEqual(self.bash(cmd), "deny", cmd)
         self.assertEqual(self.bash("git commit -m x"), "allow")  # plain commands on the unarmed branch stay free
@@ -468,15 +469,19 @@ class GateTest(unittest.TestCase):
                     f"echo 'a; cd {other} && git commit -m x"):  # a quote that is never closed
             self.assertEqual(self.bash(cmd), "deny", cmd)
 
-    def test_a_gated_command_with_a_heredoc_is_denied_while_armed(self):
+    def test_a_gated_command_with_a_heredoc_is_denied_only_where_a_ticket_is_armed(self):
         self.cli("mark-active", "IOS-1")
         other = Path(self.tmp.name) / "other"
         other.mkdir()
         git(other, "init", "-q", "-b", "main", e=env(self.home))  # the session is in an unarmed repo
-        for cmd in ('git commit -m "$(cat <<\'EOF\'\nfix(api): handle null\nEOF\n)"',
-                    f"bash <<'EOF'\ncd {self.repo}\ngit commit -am x\nEOF", "bash <<'EOF'\ngit push\nEOF",
-                    "cat <<E\ndate\nE\ngit commit -am x", 'git commit -m "a<<b"'):
-            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)
+        heredoc_commit = 'git commit -m "$(cat <<\'EOF\'\nfix(api): handle null\nEOF\n)"'
+        self.assertEqual(self.hook("Bash", {"command": heredoc_commit}, cwd=self.repo), "deny")  # the armed checkout
+        for cmd in (f"bash <<'EOF'\ncd {self.repo}\ngit commit -am x\nEOF", f"cd {self.repo} && {heredoc_commit}"):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "deny", cmd)  # it names the armed checkout
+        for cmd in (heredoc_commit, "bash <<'EOF'\ngit push\nEOF", "cat <<E\ndate\nE\ngit commit -am x",
+                    'git commit -m "a<<b"', "cd $SOME_DIR && " + heredoc_commit):
+            self.assertEqual(self.hook("Bash", {"command": cmd}, cwd=other), "allow", cmd)  # an unrelated repo is untouched
+        self.assertEqual(self.hook("Bash", {"command": "cd $SOME_DIR && git commit -am x"}, cwd=self.repo), "deny")  # unknown folder from the armed checkout
         self.assertEqual(self.hook("Bash", {"command": "cat <<'EOF'\nhello\nEOF"}, cwd=other), "allow")  # not gated
         self.assertEqual(self.hook("Bash", {"command": "git commit -F msg.txt"}, cwd=other), "allow")
 
