@@ -446,14 +446,14 @@ def review_problem(key, cwd):
     try:
         rec = json.loads((state_dir() / "reviewed" / key).read_text())
     except (OSError, ValueError):
-        return "no security review recorded. Run ios-orchestration-audit-changes (its security loop ends with record-review)."
+        return "no security review recorded. Run audit-changes (its security loop ends with record-review)."
     reviewed = rec.get("files") or {}
     # a macro file the ticket adds after the review is exempt; an edit or deletion of a committed macro, or of a file
     # that was reviewed, is not
     now = {p: h for p, h in file_hashes(cwd).items()
            if p in reviewed or not MACRO_RE.search(p) or in_head(cwd, p)}
     if reviewed != now:
-        return "files changed since the security review. Run ios-orchestration-audit-changes again."
+        return "files changed since the security review. Run audit-changes again."
     if rec.get("security_high") != 0:
         return f"{rec.get('security_high')} High or Critical security finding(s) are still open. Fix them and review again."
     return None
@@ -588,7 +588,7 @@ def hook(data):
         return
     if action == "create":
         if not verified:
-            deny(f"ios-orchestration {key}: run ios-orchestration-verify-ticket first (no verified marker).")
+            deny(f"ios-orchestration {key}: run verify-ticket first (no verified marker).")
         if inp.get("draft") is not True:
             deny(f"ios-orchestration {key}: open the PR as a draft (draft: true).")
         return
@@ -616,11 +616,11 @@ def hook(data):
             deny(f"ios-orchestration {key}: run commit, push and PR creation as their own command (an optional "
                  "`cd <dir> &&` first). Do not chain them with other commands, pipes or redirects.")
         if not verified:
-            deny(f"ios-orchestration {key}: run ios-orchestration-verify-ticket first (no verified marker). "
+            deny(f"ios-orchestration {key}: run verify-ticket first (no verified marker). "
                  "Commit, push and PR creation stay blocked until build, tests, click tests and review pass.")
         if COMMIT.search(cmd) and not matches_verified(marker, cwd):
-            deny(f"ios-orchestration {key}: files changed since verification. Re-run ios-orchestration-audit-changes, "
-                 "then ios-orchestration-verify-ticket.")
+            deny(f"ios-orchestration {key}: files changed since verification. Re-run audit-changes, "
+                 "then verify-ticket.")
 
 
 if __name__ == "__main__":

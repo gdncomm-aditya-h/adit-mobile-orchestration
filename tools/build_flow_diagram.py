@@ -60,7 +60,7 @@ svg text{font-family:var(--sans)}
 .lg{font-size:11px;fill:var(--muted)}
 """
 
-P = "ios-orchestration-"
+P = ""
 
 # kinds: node (spine stage), branch (header stage plus parallel boxes)
 # chips: (class, text); class one of own team sp pt ag tool hook hook0 hookok
@@ -164,7 +164,7 @@ BANDS = [("entry", "profile", "band-off", "not armed yet"),
          ("sdk", "jira", "band-ok", "UNLOCKED"),
          ("release", "done", "band-off", "cleared")]
 
-LEGEND = [("own", "ios-orchestration skill"), ("sp", "superpowers"), ("pt", "ponytail"), ("team", "team skill"),
+LEGEND = [("own", "ticket-to-PR skill"), ("sp", "superpowers"), ("pt", "ponytail"), ("team", "team skill"),
           ("ag", "subagent"), ("tool", "tool or command"), ("hook", "hook event")]
 
 

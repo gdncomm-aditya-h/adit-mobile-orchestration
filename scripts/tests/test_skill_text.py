@@ -2,7 +2,7 @@ import unittest
 
 from gitfixture import SCRIPTS
 
-REVIEW = (SCRIPTS.parent / "skills" / "ios-orchestration-review-open-prs" / "SKILL.md").read_text()
+REVIEW = (SCRIPTS.parent / "skills" / "review-open-prs" / "SKILL.md").read_text()
 
 
 class ReviewSkillTextTest(unittest.TestCase):

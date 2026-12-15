@@ -69,7 +69,7 @@ def truncate_log(path, keep_lines=KEEP_LINES):
     if len(tail) <= keep_lines:
         return 0
     kept = list(tail)[1:]
-    note = f"[cut by ios-orchestration-clean: {before - sum(map(len, kept))} bytes removed]\n".encode()
+    note = f"[cut by clean: {before - sum(map(len, kept))} bytes removed]\n".encode()
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(note + b"".join(kept))
     os.replace(tmp, path)

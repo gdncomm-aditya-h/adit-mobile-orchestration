@@ -2,7 +2,7 @@
 
 This file is written for Claude Code. A person who wants to install by hand should follow the README instead.
 
-This repo is a mirror of the `ios-orchestration-*` skills of the `mobileapps-ios` plugin (agent-plugins#595, in review, not released). Once that plugin version is released, the user should install `mobileapps-ios` 1.11.0 or newer from the `agent-plugins` marketplace and not use this repo. Until then, this repo can be loaded as a plugin directory. There is no installer: nothing is written into the user's `~/.claude` files.
+This repo is a mirror of the ticket-to-PR skills of the `mobileapps-ios` plugin (agent-plugins#595, in review, not released). Once that plugin version is released, the user should install `mobileapps-ios` 1.11.0 or newer from the `agent-plugins` marketplace and not use this repo. Until then, this repo can be loaded as a plugin directory. There is no installer: nothing is written into the user's `~/.claude` files.
 
 ## Before you start
 
@@ -25,14 +25,14 @@ This repo is a mirror of the `ios-orchestration-*` skills of the `mobileapps-ios
    claude --plugin-dir ~/.local/share/adit-mobile-orchestration
    ```
 
-3. In that session, run `/ios-orchestration-setup`. It checks the plugins the flow needs, asks per plugin and installs the ones the user approves. Never install a plugin on your own.
+3. In that session, run `/setup`. It checks the plugins the flow needs, asks per plugin and installs the ones the user approves. Never install a plugin on your own.
 
-4. Run `/ios-orchestration-flow-doctor` and report every blocker and warning as it is. Do not hide them.
+4. Run `/flow-doctor` and report every blocker and warning as it is. Do not hide them.
 
 ## What you must not do
 
 - Do not edit `settings.json`, `CLAUDE.md` or `AGENTS.md` by hand. The gate hook comes from `hooks/hooks.json` in the plugin.
-- Do not edit the mirrored files (`skills/ios-orchestration-*`, `scripts/`, `hooks/hooks.json`). They are copies of the PR.
+- Do not edit the mirrored files (the skills in `skills/`, `scripts/`, `hooks/hooks.json`). They are copies of the PR.
 - Do not commit or push anything in this repo while installing.
 - Do not run the ticket flow to test the install.
 - The simulator test account is the user's to fill in: `~/.claude/ios-ticket-flow/uatb-account.json`. Never ask for the values in chat and never type them in.

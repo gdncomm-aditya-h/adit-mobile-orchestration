@@ -5,7 +5,7 @@
 Coworker asked two things: is `/code-review` in the orchestration review pipeline, and can we add the `security-review` plugin so changes introduce no new flagged issues.
 
 Findings today (all in PR #595, branch `adit/orchestration/mobile-ios-orchestration`, mirrored here):
-- Review loop is only `ponytail:ponytail-audit` then `ponytail:ponytail-review` in `skills/ios-orchestration-audit-changes/SKILL.md`. Fallback is `ecc:code-reviewer` or `swift-review`.
+- Review loop is only `ponytail:ponytail-audit` then `ponytail:ponytail-review` in `skills/audit-changes/SKILL.md`. Fallback is `ecc:code-reviewer` or `swift-review`.
 - Nothing calls `/code-review` or `/security-review`. "Security" appears only as the words "security hole" in the must-fix tier (audit-changes:16).
 - `ticket-to-pr` runs audit-changes (2 rounds) at step 5.1, then verify-ticket at 5.3. `ticket_gate.py` (PreToolUse hook) blocks commit, push and `gh pr create` until the verified marker exists and file hashes match.
 - `plugins/security-review` in agent-plugins is one command, `/security-review:security-review`. It `curl`s its prompt live from `anthropics/claude-code-security-review` and adds a local evidence-calibration addendum. Model opus, effort high, read-only tools.
@@ -23,7 +23,7 @@ Answer to coworker: no, not yet. This plan adds both.
 
 Never edit mirrored files in this repo. Change the PR, then run `tools/sync_from_pr.sh` and `tools/sync_from_pr.sh --check` (AGENTS.md:8, CONTRIBUTING.md).
 
-1. `skills/ios-orchestration-audit-changes/SKILL.md`
+1. `skills/audit-changes/SKILL.md`
    - Add Loop 3: `/code-review <merge-base>...HEAD` at default effort with `--max-findings default`. Map findings into the existing tiers (must fix, should fix, nice to have). Keep `ponytail:ponytail-review` as loop 2; `/code-review` replaces `ecc:code-reviewer` as the fallback.
    - Add Loop 4: `/security-review:security-review` on the same diff. Always the plugin-qualified name, since a built-in `/security-review` exists. Tier: Critical and High are must fix, Medium is should fix, Low is nice to have.
    - After the last round, write the result (counts, highest severity, diff hash) through the gate script (item 2).
@@ -31,13 +31,13 @@ Never edit mirrored files in this repo. Change the PR, then run `tools/sync_from
 2. `scripts/ticket_gate.py` (plus a small test in `scripts/tests/test_gate.py`)
    - New subcommand `record-review` storing `{code_review, security_high, security_crit, diff_hash}` in the existing ticket state dir.
    - `mark-verified` refuses when the record is missing, stale (hash differs from current changed files) or has High/Critical > 0. Reuse the hash logic at `ticket_gate.py:168`. Fail closed while a ticket is armed, matching :338-343.
-3. `skills/ios-orchestration-ticket-to-pr/SKILL.md:62-65`
+3. `skills/ticket-to-pr/SKILL.md:62-65`
    - Step 5.1 text mentions the two new loops. Step 5.3 already checks the marker via `ticket_gate.py list`; add the review record to what it checks. Also say that a fix after verify invalidates the record (hash changes), so review reruns.
-4. `skills/ios-orchestration-verify-ticket/SKILL.md:75-79`
+4. `skills/verify-ticket/SKILL.md:75-79`
    - Decide step reads the review record before `mark-verified`.
 5. `scripts/doctor.py:62-63, 89-90` (plus `scripts/tests/test_doctor.py:181-183`)
    - Add `security-review` to the required plugin list and an "audit engine" style row. Missing plugin means audit-changes cannot satisfy the gate, so doctor must say so.
-6. `skills/ios-orchestration-review-open-prs/SKILL.md:131`
+6. `skills/review-open-prs/SKILL.md:131`
    - Optional, separate follow-up: run `/security-review:security-review` on the PR diff for the batch reviewer. Out of scope for this plan unless asked.
 
 ## Mirror repo (this repo) after the PR change

@@ -178,7 +178,7 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         self.assertIn("BLOCKER: mobileapps-foundation", lines[0])
         self.assertIn("BLOCKER: security-review", lines[1])
-        self.assertIn("/ios-orchestration-setup", lines[0])
+        self.assertIn("/setup", lines[0])
 
     def test_no_audit_engine_when_ponytail_and_ecc_are_both_missing(self):
         self.write(["mobileapps-foundation@agent-plugins"])

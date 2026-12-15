@@ -6,7 +6,7 @@ These notes record why the repo looks the way it does, so the next person can ch
 
 The flow is being reviewed and will ship inside `mobileapps-ios` (agent-plugins#595). Keeping a second, different copy here meant two versions that drifted apart. In 0.2.0 the repo was made to mirror the PR, and the PR is the source of truth.
 
-- Mirrored, byte for byte: `skills/ios-orchestration-*`, `scripts/` (with their tests) and `hooks/hooks.json`. Only these, because the plugin folder also holds unrelated skills (`swift-codegen`, `run-tests` and others) that do not belong in this repo.
+- Mirrored, byte for byte: the ticket-to-PR skills in `skills/`, `scripts/` (with their tests) and `hooks/hooks.json`. Only these, because the plugin folder also holds unrelated skills (`swift-codegen`, `run-tests` and others) that do not belong in this repo.
 - `tools/sync_from_pr.sh` copies them in and `--check` fails on any difference. The check needs read access to the private repo, so CI does not run it and the contributor does.
 - Owned by this repo: the README, the docs, both diagrams and their builders in `tools/`, `.claude-plugin/plugin.json`, the CI workflow and `tests/test_mirror.py`.
 - `.claude-plugin/plugin.json` is the one addition that is not in the PR. It lets `claude --plugin-dir` load the mirror before the plugin is released. It must not be enabled next to `mobileapps-ios` 1.11.0 or newer.
@@ -25,8 +25,8 @@ The first version of this repo was an installer (nine `adit-workflow-*` skills, 
 
 ### What changed from the installer design
 
-- The trigger is an entry skill, `ios-orchestration-ticket-to-pr`, plus plugin hooks. A plugin cannot ship `CLAUDE.md` text, so the rules moved into the skill and the gate hook moved into the plugin's `hooks.json`. Nothing is written into a global file any more.
-- Every skill is named `ios-orchestration-<name>`. Skills call each other by that full name, so the plugin can move without edits.
+- The trigger is an entry skill, `ticket-to-pr`, plus plugin hooks. A plugin cannot ship `CLAUDE.md` text, so the rules moved into the skill and the gate hook moved into the plugin's `hooks.json`. Nothing is written into a global file any more.
+- Skills have short names with no prefix, such as `ticket-to-pr`. The plugin name (`mobileapps-ios:`) already scopes them, and the short name keeps the slash-command picker readable. Skills call each other by that name, so the plugin can move without edits.
 - The entry skill now owns the steps `jira-implement`, `jira-plan` and `jira-develop` used to do. The drafting step that `jira-plan` provided is now `plan-from-ticket`, reworked so it explores the code, writes only the first part of the plan in the flow and never implements, and `enrich-plan` adds the rest.
 - Settings live in `~/.claude/ios-ticket-flow/config.json`, which is the source of truth. It is named for the feature, not for the plugin, so a later move does not break it.
 

@@ -9,9 +9,9 @@ Preflight prints nothing when the machine is ready. It prints `BLOCKER: ...` lin
 needs (exit code 1) and `WARN: ...` lines for stale gate markers. Tool results are cached for 24 hours and until the
 plugin version changes (--fresh skips the cache), so a ready machine costs one file read.
 Plugin checks read the client's installed-plugins file; when it cannot be read (another client) they report "unknown"
-and never block. Installing is done by the ios-orchestration-setup skill, never by this script.
+and never block. Installing is done by the setup skill, never by this script.
 Checks that need the model's tool list (Atlassian MCP, simulator control, permission-mode switching) are done by the
-ios-orchestration-flow-doctor skill.
+flow-doctor skill.
 """
 import json
 import os
@@ -108,7 +108,7 @@ def missing_plugins():
 def check_config():
     p = flowconfig.path()
     if not p.exists():
-        return [("config", "none yet", "defaults apply (BlibliIOSApp). Run ios-orchestration-flow-config to set a repo and branch prefix")]
+        return [("config", "none yet", "defaults apply (BlibliIOSApp). Run flow-config to set a repo and branch prefix")]
     try:
         json.loads(p.read_text())
     except ValueError:
@@ -132,17 +132,17 @@ def testforge_dir():
 
 
 def check_testforge():
-    """Optional: TestForge replays recorded QA cases for ios-orchestration-testforge-verify. Never a blocker."""
+    """Optional: TestForge replays recorded QA cases for testforge-verify. Never a blocker."""
     d = testforge_dir()
     if d is None:
-        return [("testforge", "not installed", "optional. ios-orchestration-testforge-verify offers to install it (INSTALLATION.md in gdncomm/blibli-testforge)")]
+        return [("testforge", "not installed", "optional. testforge-verify offers to install it (INSTALLATION.md in gdncomm/blibli-testforge)")]
     try:
         with socket.create_connection(("127.0.0.1", TESTFORGE_PORT), timeout=0.5):
             up = True
     except OSError:
         up = False
     return [("testforge", "ok", str(d)),
-            ("testforge server", "ok" if up else "not running", "" if up else f"fine: ios-orchestration-testforge-verify starts it (test-forge serve), no Mac app needed (port {TESTFORGE_PORT})")]
+            ("testforge server", "ok" if up else "not running", "" if up else f"fine: testforge-verify starts it (test-forge serve), no Mac app needed (port {TESTFORGE_PORT})")]
 
 
 def check_gate():
@@ -190,7 +190,7 @@ BAD = ("MISSING", "NOT LOGGED IN", "TOO OLD")
 FIX = {"git": "install git", "gh": "brew install gh", "gh auth": "run: gh auth login",
        "xcodebuild": "install Xcode and run: sudo xcode-select -s /Applications/Xcode.app",
        "xcrun": "install Xcode command line tools: xcode-select --install", "jq": "brew install jq",
-       "mobileapps-foundation": "run /ios-orchestration-setup", "security-review": "run /ios-orchestration-setup", "python3 version": "install Python 3.8 or newer"}
+       "mobileapps-foundation": "run /setup", "security-review": "run /setup", "python3 version": "install Python 3.8 or newer"}
 
 
 def plugin_version():

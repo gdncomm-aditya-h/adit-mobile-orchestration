@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 OUT = Path(__file__).resolve().parent.parent / "assets" / "dependency-graph.svg"
 
 # (skill, summary, platform, plugin-skill lines, script/tool lines)
-P = "ios-orchestration-"
+P = ""
 ROWS = [
     (P + "ticket-to-pr", "Entry, owns the whole flow", "claude",
      ["mobileapps-ios: swift-codegen, swiftui-code-gen,", "swiftui-architect, add-api, tdd", "mobileapps-foundation: create-pr, localization", "superpowers: brainstorming"],
@@ -104,14 +104,14 @@ def build():
     a_x, a_w, b_x, b_w, c_x, c_w = 64, 300, 384, 322, 722, 240
     y0, pitch, h = 136, 82, 66
     o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img">' % (W, H, W, H),
-         "<title>ios-orchestration dependency graph (in review)</title>",
-         "<desc>Seventeen ios-orchestration skills, the plugin skills and tools each one calls, and the hooks that ship with them. In review as agent-plugins#595, not released.</desc>",
+         "<title>Ticket-to-PR dependency graph (in review)</title>",
+         "<desc>Eighteen ticket-to-PR skills, the plugin skills and tools each one calls, and the hooks that ship with them. In review as agent-plugins#595, not released.</desc>",
          "<style>%s</style>" % CSS,
          '<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#7f8790" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>'
          '<marker id="ph" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#7f77dd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>',
          '<rect width="%d" height="%d" fill="var(--bg)" rx="12"/>' % (W, H),
-         t(40, 46, "ios-orchestration", "title"),
-         t(40, 68, "Seventeen skills and plugin hooks that take a Jira ticket to a verified draft PR (in review as agent-plugins#595, not released)", "sub")]
+         t(40, 46, "ticket-to-PR", "title"),
+         t(40, 68, "Eighteen skills and plugin hooks that take a Jira ticket to a verified draft PR (in review as agent-plugins#595, not released)", "sub")]
     # legend
     lx = 40
     for dot, label in (("var(--co)", "Claude Code only"),):
@@ -119,8 +119,8 @@ def build():
         o.append(t(lx + 16, 94, label, "p"))
         lx += 16 + len(label) * 6 + 22
     o.append('<line x1="%d" y1="90" x2="%d" y2="90" class="call" marker-end="url(#ph)"/>' % (lx, lx + 26))
-    o.append(t(lx + 34, 94, "calls another ios-orchestration skill", "p"))
-    for x, label in ((a_x, "Skills (ios-orchestration-*)"), (b_x, "Plugin skills they call"), (c_x, "Scripts and tools")):
+    o.append(t(lx + 34, 94, "calls another ticket-to-PR skill", "p"))
+    for x, label in ((a_x, "Skills (ticket-to-PR)"), (b_x, "Plugin skills they call"), (c_x, "Scripts and tools")):
         o.append(t(x, 122, label, "col"))
     yc = lambda i: y0 + i * pitch + h // 2
     # ticket-to-pr (row 0) calls these steps; the farthest target gets the leftmost line so the lines never cross

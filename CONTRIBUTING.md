@@ -4,7 +4,7 @@ Pull requests are welcome from anyone with access. Keep them small and say what 
 
 ## Change a skill, a script or the hook
 
-These files are mirrored from agent-plugins#595 and must stay byte-identical to it: `skills/ios-orchestration-*`, `scripts/` and `hooks/hooks.json`.
+These files are mirrored from agent-plugins#595 and must stay byte-identical to it: the ticket-to-PR skills in `skills/`, `scripts/` and `hooks/hooks.json`.
 
 1. Make the change in the PR branch of `gdncomm/agent-plugins` (folder `plugins/mobileapps/ios/`), with its tests, and push it there.
 2. Run `tools/sync_from_pr.sh` here to copy it in. Set `SRC_DIR` to a local checkout to skip the clone.

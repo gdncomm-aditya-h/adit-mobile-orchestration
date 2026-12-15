@@ -109,7 +109,7 @@ class CleanTest(unittest.TestCase):
         freed = clean.truncate_log(long / "b.log", keep_lines=10)
         lines = (long / "b.log").read_text().splitlines()
         self.assertGreater(freed, 0)
-        self.assertTrue(lines[0].startswith("[cut by ios-orchestration-clean"))
+        self.assertTrue(lines[0].startswith("[cut by clean"))
         self.assertEqual(lines[1:], [f"line {i}" for i in range(90, 100)])
         exact = self.folder("IOS-9", 30, {"c.log": b"a\nb\nc\n"})
         self.assertEqual(clean.truncate_log(exact / "c.log", keep_lines=3), 0)

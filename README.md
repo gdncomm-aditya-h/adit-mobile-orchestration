@@ -7,11 +7,11 @@
 
 Ticket-to-PR automation for the Blibli iOS team. A person gives it a Jira ticket and steps in at the repo and version questions, the plan approval and when something is genuinely blocked. It ends with a verified draft pull request and an evidence comment on the ticket.
 
-This repo is a mirror of the `ios-orchestration-*` part of the `mobileapps-ios` plugin in `gdncomm/agent-plugins`, which is in review as [agent-plugins#595](https://github.com/gdncomm/agent-plugins/pull/595) and not released yet. The PR is the source of truth. `skills/ios-orchestration-*`, `scripts/` and `hooks/hooks.json` here are byte-identical copies of the PR's files, and `tools/sync_from_pr.sh --check` proves it. The diagrams, the docs and the tests of the mirror itself belong to this repo. The earlier installer version of this flow (nine `adit-workflow-*` skills, `install.py`, a rules block) was removed in 0.2.0 and is still in the git history.
+This repo is a mirror of the ticket-to-PR part of the `mobileapps-ios` plugin in `gdncomm/agent-plugins`, which is in review as [agent-plugins#595](https://github.com/gdncomm/agent-plugins/pull/595) and not released yet. The PR is the source of truth. `skills/ios-orchestration-*`, `scripts/` and `hooks/hooks.json` here are byte-identical copies of the PR's files, and `tools/sync_from_pr.sh --check` proves it. The diagrams, the docs and the tests of the mirror itself belong to this repo. The earlier installer version of this flow (nine `adit-workflow-*` skills, `install.py`, a rules block) was removed in 0.2.0 and is still in the git history.
 
 ## The flow in two pictures
 
-![Dependency graph of the seventeen ios-orchestration skills, the plugin skills they call, and the hooks that ship with them. In review as agent-plugins#595.](assets/dependency-graph.svg)
+![Dependency graph of the eighteen ticket-to-PR skills, the plugin skills they call, and the hooks that ship with them. In review as agent-plugins#595.](assets/dependency-graph.svg)
 
 *Dependency graph of the flow. In review, not released yet.*
 
@@ -21,7 +21,7 @@ This repo is a mirror of the `ios-orchestration-*` part of the `mobileapps-ios` 
 
 ## What you get
 
-Start it with `/ios-orchestration-ticket-to-pr IOS-123`. It always asks which repo first and then which version, and the base branch is the ticket's `release/v<Fix Version>` when that branch exists, else the repo's default branch. `--repo owner/repo` and `--base branch` only preselect the recommended answer. Add `--doc` to also publish a Confluence page. Every skill is named `ios-orchestration-` plus the short name below.
+Start it with `/ticket-to-pr IOS-123`. It always asks which repo first and then which version, and the base branch is the ticket's `release/v<Fix Version>` when that branch exists, else the repo's default branch. `--repo owner/repo` and `--base branch` only preselect the recommended answer. Add `--doc` to also publish a Confluence page. Every skill is named `ios-orchestration-` plus the short name below.
 
 | Skill | What it does |
 |---|---|
@@ -51,15 +51,15 @@ The gate hook is `ticket_gate.py`. It does nothing until a ticket is armed, and 
 
 | Removed original | Now |
 |---|---|
-| the rules block in `CLAUDE.md` | `ios-orchestration-ticket-to-pr` |
-| `adit-workflow-plan-enrich` | `ios-orchestration-enrich-plan` |
-| `adit-workflow-verify-before-pr` | `ios-orchestration-verify-ticket`, which no longer opens the PR or posts to Jira |
-| `adit-workflow-audit-review-code` | `ios-orchestration-audit-changes` |
-| `adit-workflow-generate-plan-from-ticket` | `ios-orchestration-plan-from-ticket`, now the draft step of the flow, without its old implementation step |
-| `adit-workflow-pr-reply` | `ios-orchestration-reply-pr-comments` |
-| `adit-workflow-review-pr-blibli-mobile-ios` | `ios-orchestration-review-open-prs`, for any repo |
-| `adit-workflow-check-slot-bliblimobileios` | `ios-orchestration-ticket-status` |
-| `adit-workflow-low-hanging-fruit` | `ios-orchestration-rank-my-tickets` |
+| the rules block in `CLAUDE.md` | `ticket-to-pr` |
+| `adit-workflow-plan-enrich` | `enrich-plan` |
+| `adit-workflow-verify-before-pr` | `verify-ticket`, which no longer opens the PR or posts to Jira |
+| `adit-workflow-audit-review-code` | `audit-changes` |
+| `adit-workflow-generate-plan-from-ticket` | `plan-from-ticket`, now the draft step of the flow, without its old implementation step |
+| `adit-workflow-pr-reply` | `reply-pr-comments` |
+| `adit-workflow-review-pr-blibli-mobile-ios` | `review-open-prs`, for any repo |
+| `adit-workflow-check-slot-bliblimobileios` | `ticket-status` |
+| `adit-workflow-low-hanging-fruit` | `rank-my-tickets` |
 | `adit-workflow-graphify` | not moved |
 | `jira-implement`, `jira-plan`, `jira-develop` | no longer in the marketplace (`jira-implement` was removed in October), so `ticket-to-pr` now does those steps itself |
 | new | `flow-config`, `flow-doctor`, `setup`, `sdk-inject-test`, `pr-watch`, `wrap-up`, `publish-doc` |
@@ -68,7 +68,7 @@ The gate hook is `ticket_gate.py`. It does nothing until a ticket is armed, and 
 
 ```mermaid
 flowchart TD
-    A["/ios-orchestration-ticket-to-pr IOS-123"] --> Q["Ask which repo, then which version"]
+    A["/ticket-to-pr IOS-123"] --> Q["Ask which repo, then which version"]
     Q --> P["Preflight, Jira key, repo profile, base branch"]
     P --> B["Plan mode: read ticket, brainstorm"]
     B --> B2["Draft the plan with plan-from-ticket"]
@@ -141,7 +141,7 @@ What to know:
 - Starting the same ticket again goes back to the slot that holds it, so a resumed ticket keeps its branch and edits.
 - The helper changes a dirty slot only through `release --dirty-action stash|commit|push|discard`. `acquire` never does. `discard` saves a patch to `<pool>/.jira-archive` first (undo it with `git apply <patch>`), and it never deletes `DerivedData` or the packages. Do not run `git clean -fdx` in a slot yourself, because it deletes the warm build and the next ticket starts cold.
 - `wrap-up` clears leftover changes in the ticket's slot after it has confirmed the PR is merged. When `acquire` finds every slot busy or dirty, Claude shows the slot with the fewest changes and asks you what to do. See the [slot cleanup flow](docs/slot-cleanup-flow.html).
-- A slot with uncommitted changes is skipped, never reset. If every slot is busy or dirty the flow stops and shows the table. `/ios-orchestration-ticket-status` shows the same table at any time.
+- A slot with uncommitted changes is skipped, never reset. If every slot is busy or dirty the flow stops and shows the table. `/ticket-status` shows the same table at any time.
 - A warm slot is not always a fast one. If the base branch moved a lot, or `SwiftPackageList.txt`, `Podfile.lock` or `Package.resolved` changed, the packages are downloaded again and more of the app recompiles. You never run the download yourself, see [Swift packages, sub-agents and plugin prerequisites](#swift-packages-sub-agents-and-plugin-prerequisites).
 - `sdk-inject-test` uses a warm slot too. It puts an SDK worktree into the latest `develop` on a throwaway `inject/*` branch that is always cut fresh from the base, and that branch is never pushed.
 - Package repos have no slots: one plain worktree per ticket, no simulator, removed on release when it is clean.
@@ -152,11 +152,11 @@ Swift packages need no manual step. `ticket_slots.py acquire` runs `SwiftPackage
 
 `ticket-to-pr` keeps the main session small by using two sub-agents. One writes the code from the saved plan. It never commits, pushes or asks you anything, and it returns the files changed, the tests added, the differences from the plan, or a `BLOCKER:` line. The other runs `verify-ticket` and returns the result table and the evidence paths. The main session keeps the questions, plan mode, Jira, the draft PR and the gate, and it checks each result with `git status` and `ticket_gate.py list` instead of trusting the report. If the `Agent` tool is missing or a sub-agent cannot reach the worktree or the simulator tool, that step runs in the main session and the final report says so. Two things have not been checked in a real run yet: that the gate hook fires for a sub-agent's tool calls (the sub-agent never commits or pushes, so the flow does not depend on it), and that a sub-agent can drive the simulator tool.
 
-`ticket-to-pr` blocks only when `mobileapps-foundation` or `security-review` is missing. `create-pr`, `localization`, `figma-mcp` and `jira-doc-generator` come from the first, and the gate will not verify a ticket without the security review from the second. `superpowers`, `ponytail` and `ecc` are optional with fallbacks. If both `ponytail` and `ecc` are missing, `audit-changes` has no reviewer. `/ios-orchestration-setup` lists what is missing, asks per plugin, and runs `claude plugin marketplace add` and `claude plugin install` only after a yes. Plugins load at session start, so restart Claude Code afterwards.
+`ticket-to-pr` blocks only when `mobileapps-foundation` or `security-review` is missing. `create-pr`, `localization`, `figma-mcp` and `jira-doc-generator` come from the first, and the gate will not verify a ticket without the security review from the second. `superpowers`, `ponytail` and `ecc` are optional with fallbacks. If both `ponytail` and `ecc` are missing, `audit-changes` has no reviewer. `/setup` lists what is missing, asks per plugin, and runs `claude plugin marketplace add` and `claude plugin install` only after a yes. Plugins load at session start, so restart Claude Code afterwards.
 
 ## Settings
 
-The flow keeps your settings in `~/.claude/ios-ticket-flow/config.json`: default repo, branch prefix, Jira project, slot counts and repo profiles. Plans, evidence and gate state live in the same folder. Run `/ios-orchestration-flow-config` to see or change them.
+The flow keeps your settings in `~/.claude/ios-ticket-flow/config.json`: default repo, branch prefix, Jira project, slot counts and repo profiles. Plans, evidence and gate state live in the same folder. Run `/flow-config` to see or change them.
 
 The shared simulator test account for the `uatb` environment is read from `~/.claude/ios-ticket-flow/uatb-account.json` with the keys `email`, `password` and `otp`. It is never stored in a skill or in this repo.
 
@@ -168,7 +168,7 @@ Once the PR is released, get the flow from the `mobileapps-ios` plugin (1.11.0 o
 claude --plugin-dir <your clone of this repo>
 ```
 
-Do not enable it next to `mobileapps-ios` 1.11.0 or newer, because two gate hooks would react to the same ticket. If you used the old installer, run its `python3 install.py uninstall` from a checkout of an older commit first. This route has not been smoke-tested in the terminal yet. Run `/ios-orchestration-setup` first on a new machine.
+Do not enable it next to `mobileapps-ios` 1.11.0 or newer, because two gate hooks would react to the same ticket. If you used the old installer, run its `python3 install.py uninstall` from a checkout of an older commit first. This route has not been smoke-tested in the terminal yet. Run `/setup` first on a new machine.
 
 ## Keeping the mirror identical
 
@@ -182,7 +182,7 @@ The script clones `SRC_REPO` (default `gdncomm/agent-plugins`) at `SRC_BRANCH` (
 ## Layout
 
 ```text
-skills/ios-orchestration-*   the seventeen skills (mirrored)
+skills/                     the eighteen skills (mirrored)
 scripts/                     doctor, slots, gate, PR watcher and their tests (mirrored)
 hooks/hooks.json             the PreToolUse gate registration (mirrored)
 .claude-plugin/plugin.json   lets Claude Code load this repo as a plugin directory (not mirrored)
@@ -198,7 +198,7 @@ Run the tests with `python3 -m unittest discover -s scripts/tests` and `python3 
 
 This repo is version 0.2.0 and it is for the Blibli iOS team.
 
-The flow is in review as agent-plugins#595. It has been smoke-tested in the Claude Code desktop app, where an armed branch denied a commit. It has had one real run, ticket IOS-44407, which ended in [BlibliIOSApp#3512](https://github.com/gdncomm/BlibliIOSApp/pull/3512). It has not been tried in the terminal. The first run showed gaps. The review has since closed three of them (draft PRs enforced, a test target that does not compile needs an override reason, the `uatb` environment is confirmed before login), and [docs/ticket-flow.md](docs/ticket-flow.md) lists what is left. The sub-agent steps, the PR watcher, wrap-up, the Confluence publish and `ios-orchestration-setup` have unit tests or no tests only, and have not run on a real ticket.
+The flow is in review as agent-plugins#595. It has been smoke-tested in the Claude Code desktop app, where an armed branch denied a commit. It has had one real run, ticket IOS-44407, which ended in [BlibliIOSApp#3512](https://github.com/gdncomm/BlibliIOSApp/pull/3512). It has not been tried in the terminal. The first run showed gaps. The review has since closed three of them (draft PRs enforced, a test target that does not compile needs an override reason, the `uatb` environment is confirmed before login), and [docs/ticket-flow.md](docs/ticket-flow.md) lists what is left. The sub-agent steps, the PR watcher, wrap-up, the Confluence publish and `setup` have unit tests or no tests only, and have not run on a real ticket.
 
 There is no open-source licence yet. Decide on one, and review [NOTICE.md](NOTICE.md), before sharing this wider.
 

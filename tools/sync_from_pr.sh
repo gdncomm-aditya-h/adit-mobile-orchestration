@@ -1,5 +1,5 @@
 #!/bin/sh
-# Keeps skills/ios-orchestration-*, scripts/ and hooks/hooks.json identical to the plugin in agent-plugins.
+# Keeps the ticket-to-PR skills, scripts/ and hooks/hooks.json identical to the plugin in agent-plugins.
 #
 #   tools/sync_from_pr.sh           copy them from the source branch into this repo
 #   tools/sync_from_pr.sh --check   change nothing, exit 1 if this repo differs from the source
@@ -10,8 +10,9 @@
 set -eu
 
 SRC_REPO=${SRC_REPO:-gdncomm/agent-plugins}
-SRC_BRANCH=${SRC_BRANCH:-adit/orchestration/mobile-ios-orchestration}
+SRC_BRANCH=${SRC_BRANCH:-ios-orchestration-improvements}
 PLUGIN=plugins/mobileapps/ios
+SKILLS="ticket-to-pr plan-from-ticket enrich-plan verify-ticket testforge-verify audit-changes sdk-inject-test review-open-prs reply-pr-comments rank-my-tickets ticket-status pr-watch wrap-up publish-doc flow-config flow-doctor setup clean"
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 MODE=${1:-sync}
 
@@ -29,7 +30,7 @@ fi
 stage=$tmp/stage
 mkdir -p "$stage/skills" "$stage/hooks"
 cp -R "$src/scripts" "$stage/scripts"
-cp -R "$src"/skills/ios-orchestration-* "$stage/skills/"
+for s in $SKILLS; do cp -R "$src/skills/$s" "$stage/skills/"; done
 cp "$src/hooks/hooks.json" "$stage/hooks/"
 
 drift=0
