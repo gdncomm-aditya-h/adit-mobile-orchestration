@@ -104,15 +104,17 @@ Review comments are handled by `reply-pr-comments` locally. A Jenkins `CODE_REVI
 
 ## Delivery plan
 
-Only phase 0 is planned in detail now. Phases 1 and 2 are outlines that stay conditional. Nothing in them is built before phase 0 is written up and the owner approves.
+Planning goes first. A Jenkins `PLAN` run opens no PR and changes no code, its only output is `plan.txt` on the ticket, and a human approves the plan before anything is built. That makes it the safest phase to test and the best fit for one-shot runs. Implementation comes after planning has proven itself.
 
-Phase 0, spike. The first step is read only: check that the `JENKINS_CI_*` variables are set, that the job URL answers, and whether BlibliIOSApp has a Jenkins build job behind it. Then run one low-risk real ticket through Jenkins `PLAN` and `IMPLEMENTATION` by hand using the plugin skills, and confirm that a local plan can be uploaded as `plan.txt`. Measure wall time, Jenkins cost and token metrics, whether the PR compiles, and how many local fix rounds it needed. Measure the same for the laptop flow on a comparable ticket as the baseline. The spike triggers real cloud runs and opens a real PR, so the owner names the ticket and approves each run. The spike also answers whether a repeated `PLAN` replaces `plan.txt`.
+Only phase 0 is planned in detail now. Phases 1 and 2 are outlines that stay conditional. Nothing in them is built before the phase before it is written up and the owner approves.
 
-Phase 1, narrow v1. Detection, install help and Jenkins for implementation with the takeover flow. Plan and review stay local.
+Phase 0, planning spike. The first step is read only: check that the `JENKINS_CI_*` variables are set and that the job answers. Then pick a test ticket whose description holds everything the agent needs, with no links to files it cannot read. Measure the laptop planning flow on a comparable ticket as the baseline. Run one Jenkins `PLAN` on the test ticket by hand using the plugin skills, read `plan.txt` back, and approve it locally. Then run one revision, a Jira comment plus a second `PLAN` run. The spike also answers whether a local plan can be uploaded as `plan.txt`, whether a repeated run replaces or duplicates the attachment, and whether the agent uses the revision comment. The runs write to a real ticket and start real cloud runs, so the owner names the ticket and approves each run.
 
-Phase 2, plan and review as Jenkins options. Only if phase 0 and 1 show a gain.
+Phase 1, Jenkins planning. Detection, install help and the Jenkins plan option wired into `ticket-to-pr`. Implementation and review stay local.
 
-The bar for continuing past phase 0, set by the owner: the developer's hands-on time for the ticket drops by at least 30% against the laptop baseline, and the Jenkins PR either compiles or needs at most one local fix round. If either fails, phase 1 is not built and the write-up says why.
+Phase 2, Jenkins implementation with the takeover flow, then review as an option. Started only after phase 1 shows a gain. It begins with its own spike, a single `IMPLEMENTATION` run, because the pod cannot compile.
+
+The bar for continuing past phase 0, adapted from the owner's bar for planning (the owner confirms): the developer's hands-on minutes to an approved plan drop by at least 30% against the laptop baseline, and the plan is approved after at most one revision run. If either fails, phase 1 is not built and the write-up says why. Phase 2 keeps the owner's original bar: at least 30% less hands-on time, and a Jenkins PR that compiles or needs at most one local fix round.
 
 ## Where the code lives
 
