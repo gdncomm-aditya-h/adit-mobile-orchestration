@@ -1,0 +1,20 @@
+assets/orchestration-jenkins-overview.html
+  s_31379601ceff17::t_de30d7b4ac674f 1-95,98-122
+  s_31379601ceff17::t_e6c58eac4efe8f 96-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "8bcf706f5f5f9c058923c2388b1496a7084eb30e",
+  "prompts": {},
+  "sessions": {
+    "s_31379601ceff17": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0732a696-0175-43d3-afaa-e14d5d8af0c7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
