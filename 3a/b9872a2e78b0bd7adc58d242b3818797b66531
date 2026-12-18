@@ -1,0 +1,23 @@
+docs/superpowers/specs/2026-12-18-jenkins-next-steps.md
+  s_31379601ceff17::t_37eefc25565a6e 1-40
+docs/superpowers/specs/2026-12-14-jenkins-spike-results.md
+  s_31379601ceff17::t_37eefc25565a6e 3,20-50
+assets/orchestration-jenkins-overview.html
+  s_31379601ceff17::t_c4fc4444d58558 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "3ab9872a2e78b0bd7adc58d242b3818797b66531",
+  "prompts": {},
+  "sessions": {
+    "s_31379601ceff17": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0732a696-0175-43d3-afaa-e14d5d8af0c7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "aditya.h <aditya.h@gdn-commerce.com>"
+    }
+  }
+}
